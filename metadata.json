@@ -1,0 +1,6 @@
+{
+  "name": "Kala Studio",
+  "description": "Aplikasi manajemen pesanan pernikahan, data pengantin & klien, serta katalog paket studio foto.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

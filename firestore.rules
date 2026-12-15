@@ -1,0 +1,245 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list &&
+             listVal.size() <= maxItems &&
+             (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 200));
+    }
+
+    // --- Validation Helpers ---
+    function isValidOrder(data, userId) {
+      return data.userId == userId &&
+             data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 32 &&
+             data.orderDate is string && data.orderDate.size() >= 1 && data.orderDate.size() <= 32 &&
+             data.status in ['Menunggu', 'DP Terbayar', 'Lunas', 'Selesai', 'Dibatalkan'] &&
+             data.subtotal is int && data.subtotal >= 0 && data.subtotal <= 1000000000 &&
+             isValidStringList(data.items, 50) &&
+             isOptionalString(data, 'dpProofUri', 1000) &&
+             isOptionalString(data, 'clientId', 128) &&
+             data.brideName is string && data.brideName.size() >= 1 && data.brideName.size() <= 120 &&
+             data.brideType is string && data.brideType.size() >= 1 && data.brideType.size() <= 60 &&
+             data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40 &&
+             isOptionalString(data, 'email', 120) &&
+             isOptionalString(data, 'instagram', 80) &&
+             data.eventName is string && data.eventName.size() >= 1 && data.eventName.size() <= 160 &&
+             data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 60 &&
+             isOptionalString(data, 'eventDate', 32) &&
+             data.city is string && data.city.size() >= 1 && data.city.size() <= 100 &&
+             data.venueAddress is string && data.venueAddress.size() >= 1 && data.venueAddress.size() <= 400 &&
+             data.homeAddress is string && data.homeAddress.size() >= 1 && data.homeAddress.size() <= 400 &&
+             isOptionalString(data, 'promoCode', 60) &&
+             data.promoDiscount is int && data.promoDiscount >= 0 && data.promoDiscount <= 1000000000 &&
+             data.settlementReceived is int && data.settlementReceived >= 0 && data.settlementReceived <= 1000000000 &&
+             isOptionalString(data, 'settlementDate', 32) &&
+             isOptionalString(data, 'settlementProofUri', 1000);
+    }
+
+    function isValidClient(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40 &&
+             isOptionalString(data, 'email', 120) &&
+             isOptionalString(data, 'instagram', 80) &&
+             isOptionalString(data, 'role', 80) &&
+             isOptionalString(data, 'primaryEventName', 160) &&
+             data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 60 &&
+             isOptionalString(data, 'eventDate', 32) &&
+             isOptionalString(data, 'city', 100) &&
+             isOptionalString(data, 'venueAddress', 400) &&
+             isOptionalString(data, 'homeAddress', 400) &&
+             isOptionalString(data, 'notes', 1000);
+    }
+
+    function isValidPackage(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             isOptionalString(data, 'tagline', 120) &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 60 &&
+             isOptionalString(data, 'badgeLabel', 60) &&
+             data.stock is int && data.stock >= 0 && data.stock <= 100000 &&
+             isOptionalString(data, 'description', 600) &&
+             isValidStringList(data.inclusions, 40) &&
+             data.price is int && data.price >= 0 && data.price <= 1000000000 &&
+             isOptionalString(data, 'imageUri', 1000);
+    }
+
+    function isValidPromo(data, userId) {
+      return data.userId == userId &&
+             data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.discountAmount is int && data.discountAmount >= 0 && data.discountAmount <= 1000000000 &&
+             data.active is bool &&
+             isOptionalString(data, 'description', 400);
+    }
+
+    // --- User-Scoped Studio Collections ---
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /orders/{orderId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow create: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'orderNumber', 'orderDate', 'status', 'subtotal', 'items',
+                           'brideName', 'brideType', 'phone', 'eventName', 'eventType',
+                           'city', 'venueAddress', 'homeAddress', 'promoDiscount',
+                           'settlementReceived', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'orderNumber', 'orderDate', 'status', 'subtotal', 'items',
+                           'dpProofUri', 'clientId', 'brideName', 'brideType', 'phone', 'email',
+                           'instagram', 'eventName', 'eventType', 'eventDate', 'city',
+                           'venueAddress', 'homeAddress', 'promoCode', 'promoDiscount',
+                           'settlementReceived', 'settlementDate', 'settlementProofUri',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidOrder(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         isValidOrder(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().orderNumber == existing().orderNumber &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'orderDate', 'status', 'subtotal', 'items', 'dpProofUri', 'clientId',
+                           'brideName', 'brideType', 'phone', 'email', 'instagram', 'eventName',
+                           'eventType', 'eventDate', 'city', 'venueAddress', 'homeAddress',
+                           'promoCode', 'promoDiscount', 'settlementReceived', 'settlementDate',
+                           'settlementProofUri', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(orderId);
+      }
+
+      match /clients/{clientId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(clientId);
+        allow create: if isOwner(userId) &&
+                         isValidId(clientId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'phone', 'eventType', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'phone', 'email', 'instagram', 'role',
+                           'primaryEventName', 'eventType', 'eventDate', 'city',
+                           'venueAddress', 'homeAddress', 'notes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidClient(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(clientId) &&
+                         isValidClient(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'phone', 'email', 'instagram', 'role',
+                           'primaryEventName', 'eventType', 'eventDate', 'city',
+                           'venueAddress', 'homeAddress', 'notes', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(clientId);
+      }
+
+      match /packages/{packageId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(packageId);
+        allow create: if isOwner(userId) &&
+                         isValidId(packageId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'category', 'duration', 'stock',
+                           'inclusions', 'price', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'tagline', 'category', 'duration', 'badgeLabel',
+                           'stock', 'description', 'inclusions', 'price', 'imageUri',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidPackage(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(packageId) &&
+                         isValidPackage(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'tagline', 'category', 'duration', 'badgeLabel',
+                           'stock', 'description', 'inclusions', 'price', 'imageUri',
+                           'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(packageId);
+      }
+
+      match /promos/{promoId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(promoId);
+        allow create: if isOwner(userId) &&
+                         isValidId(promoId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'code', 'title', 'discountAmount', 'active',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'code', 'title', 'discountAmount', 'active',
+                           'description', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidPromo(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(promoId) &&
+                         isValidPromo(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'code', 'title', 'discountAmount', 'active', 'description', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(promoId);
+      }
+    }
+  }
+}

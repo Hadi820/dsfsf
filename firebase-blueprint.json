@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "Studio wedding photography order with client details, itemized packages, payment proofs, promo, and balance calculations.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the studio owner." },
+        "orderNumber": { "type": "string", "description": "Auto-generated order number e.g. W6974366431." },
+        "orderDate": { "type": "string", "description": "Order date formatted MM/dd/yyyy." },
+        "status": {
+          "type": "string",
+          "enum": ["Menunggu", "DP Terbayar", "Lunas", "Selesai", "Dibatalkan"],
+          "description": "Current order status."
+        },
+        "subtotal": { "type": "integer", "description": "Subtotal before promo in IDR." },
+        "items": { "type": "array", "description": "Line items included in the order." },
+        "dpProofUri": { "type": "string", "description": "Optional URI/label for DP transfer proof." },
+        "clientId": { "type": "string", "description": "Optional linked client document ID." },
+        "brideName": { "type": "string", "description": "Bride or client name." },
+        "brideType": { "type": "string", "description": "Bride/contact role type." },
+        "phone": { "type": "string", "description": "WhatsApp phone number." },
+        "email": { "type": "string", "description": "Optional email address." },
+        "instagram": { "type": "string", "description": "Optional Instagram handle." },
+        "eventName": { "type": "string", "description": "Wedding or event title." },
+        "eventType": { "type": "string", "description": "Event category." },
+        "eventDate": { "type": "string", "description": "Optional event date MM/dd/yyyy." },
+        "city": { "type": "string", "description": "Event city." },
+        "venueAddress": { "type": "string", "description": "Full venue or building address." },
+        "homeAddress": { "type": "string", "description": "Bride home address for album/print shipping." },
+        "promoCode": { "type": "string", "description": "Optional applied promo code." },
+        "promoDiscount": { "type": "integer", "description": "Promo discount amount in IDR." },
+        "settlementReceived": { "type": "integer", "description": "Payment/settlement received in IDR." },
+        "settlementDate": { "type": "string", "description": "Optional settlement date MM/dd/yyyy." },
+        "settlementProofUri": { "type": "string", "description": "Optional URI/label for settlement transfer proof." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId",
+        "orderNumber",
+        "orderDate",
+        "status",
+        "subtotal",
+        "items",
+        "brideName",
+        "brideType",
+        "phone",
+        "eventName",
+        "eventType",
+        "city",
+        "venueAddress",
+        "homeAddress",
+        "promoDiscount",
+        "settlementReceived",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Reusable studio client profile with contact info, event info, and print delivery address.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the studio owner." },
+        "name": { "type": "string", "description": "Client or bride name." },
+        "phone": { "type": "string", "description": "WhatsApp or phone number." },
+        "email": { "type": "string", "description": "Optional email address." },
+        "instagram": { "type": "string", "description": "Optional Instagram handle." },
+        "role": { "type": "string", "description": "Bride type or family role." },
+        "primaryEventName": { "type": "string", "description": "Main event name." },
+        "eventType": { "type": "string", "description": "Event category." },
+        "eventDate": { "type": "string", "description": "Optional event date MM/dd/yyyy." },
+        "city": { "type": "string", "description": "City or region." },
+        "venueAddress": { "type": "string", "description": "Venue address." },
+        "homeAddress": { "type": "string", "description": "Home address for album/print shipping." },
+        "notes": { "type": "string", "description": "Client notes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "name", "phone", "eventType", "createdAt", "updatedAt"]
+    },
+    "StudioPackage": {
+      "title": "StudioPackage",
+      "description": "Photography or photobooth service package in the studio catalog.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the studio owner." },
+        "name": { "type": "string", "description": "Package name." },
+        "tagline": { "type": "string", "description": "Card title or tagline." },
+        "category": { "type": "string", "description": "Service category." },
+        "duration": { "type": "string", "description": "Package duration e.g. Max. 6 hours." },
+        "badgeLabel": { "type": "string", "description": "Card badge e.g. Paling diminati." },
+        "stock": { "type": "integer", "description": "Available package slots/stock." },
+        "description": { "type": "string", "description": "Short description displayed on package card." },
+        "inclusions": { "type": "array", "description": "List of package inclusions." },
+        "price": { "type": "integer", "description": "Package price in IDR." },
+        "imageUri": { "type": "string", "description": "Optional package card image URI or preset key." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId",
+        "name",
+        "category",
+        "duration",
+        "stock",
+        "inclusions",
+        "price",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Promo": {
+      "title": "Promo",
+      "description": "Promotional discount code applicable to studio orders.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the studio owner." },
+        "code": { "type": "string", "description": "Promo code string." },
+        "title": { "type": "string", "description": "Promo title or campaign name." },
+        "discountAmount": { "type": "integer", "description": "Default discount amount in IDR." },
+        "active": { "type": "boolean", "description": "Whether the promo is currently active." },
+        "description": { "type": "string", "description": "Optional promo details." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "code", "title", "discountAmount", "active", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "User-isolated wedding and studio orders."
+    },
+    "/users/{userId}/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "User-isolated client profiles."
+    },
+    "/users/{userId}/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/StudioPackage" },
+      "description": "User-isolated studio package catalog."
+    },
+    "/users/{userId}/promos/{promoId}": {
+      "schema": { "$ref": "#/entities/Promo" },
+      "description": "User-isolated promotional codes."
+    }
+  }
+}
