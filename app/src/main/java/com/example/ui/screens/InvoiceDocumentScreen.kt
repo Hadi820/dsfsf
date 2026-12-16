@@ -752,7 +752,7 @@ private fun InvoicePaperDocument(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.25.dp, Color.Black),
+                        .border(1.25.dp, PaperSlate900),
                 ) {
                     // Table Header Row
                     Row(
@@ -774,14 +774,14 @@ private fun InvoicePaperDocument(
                                 fontSize = 7.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.4.sp,
-                                color = Color.Black,
+                                color = PaperSlate900,
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .width(0.85.dp)
                                 .fillMaxHeight()
-                                .background(Color.Black),
+                                .background(PaperSlate900),
                         )
                         Box(
                             modifier = Modifier
@@ -795,14 +795,14 @@ private fun InvoicePaperDocument(
                                 fontSize = 7.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.4.sp,
-                                color = Color.Black,
+                                color = PaperSlate900,
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .width(0.85.dp)
                                 .fillMaxHeight()
-                                .background(Color.Black),
+                                .background(PaperSlate900),
                         )
                         Box(
                             modifier = Modifier
@@ -816,7 +816,7 @@ private fun InvoicePaperDocument(
                                 fontSize = 7.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.4.sp,
-                                color = Color.Black,
+                                color = PaperSlate900,
                                 textAlign = TextAlign.End,
                                 maxLines = 1,
                                 softWrap = false,
@@ -828,7 +828,7 @@ private fun InvoicePaperDocument(
                     lineItems.forEachIndexed { idx, item ->
                         HorizontalDivider(
                             thickness = if (idx == 0) 1.25.dp else 0.85.dp,
-                            color = Color.Black,
+                            color = PaperSlate900,
                         )
                         Row(
                             modifier = Modifier
@@ -855,7 +855,7 @@ private fun InvoicePaperDocument(
                                 modifier = Modifier
                                     .width(0.85.dp)
                                     .fillMaxHeight()
-                                    .background(Color.Black),
+                                    .background(PaperSlate900),
                             )
                             Column(
                                 modifier = Modifier
@@ -906,7 +906,7 @@ private fun InvoicePaperDocument(
                                 modifier = Modifier
                                     .width(0.85.dp)
                                     .fillMaxHeight()
-                                    .background(Color.Black),
+                                    .background(PaperSlate900),
                             )
                             Box(
                                 modifier = Modifier

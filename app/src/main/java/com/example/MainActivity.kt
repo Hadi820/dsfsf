@@ -1,14 +1,18 @@
 package com.example
 
+import android.content.Intent
+import android.net.Uri
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -55,6 +59,9 @@ import com.example.ui.screens.PackagesCatalogScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.PromoFormScreen
 import com.example.ui.screens.PromosScreen
+import com.example.ui.screens.PublicInquiryFormScreen
+import com.example.ui.screens.PublicPackagesCatalogScreen
+import com.example.ui.screens.ShareTemplatesScreen
 import com.example.ui.screens.TeamDashboardScreen
 import com.example.ui.screens.TeamMemberDetailScreen
 import com.example.ui.screens.TeamMemberFormScreen
@@ -64,18 +71,32 @@ import com.example.ui.viewmodel.StudioViewModel
 import com.example.ui.viewmodel.UiState
 
 class MainActivity : ComponentActivity() {
+    private var pendingDeepLinkUri by mutableStateOf<Uri?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+        )
+        pendingDeepLinkUri = intent?.data
         setContent {
             val viewModel: StudioViewModel = viewModel()
-            val profile by viewModel.profileState.collectAsStateWithLifecycle()
-            val useDarkTheme = profile.darkModeOverride ?: isSystemInDarkTheme()
 
-            KalaStudioTheme(darkTheme = useDarkTheme) {
-                StudioAppShell(viewModel = viewModel)
+            KalaStudioTheme(darkTheme = false) {
+                StudioAppShell(
+                    viewModel = viewModel,
+                    deepLinkUri = pendingDeepLinkUri,
+                    onDeepLinkConsumed = { pendingDeepLinkUri = null },
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingDeepLinkUri = intent.data
     }
 }
 
@@ -111,11 +132,19 @@ private sealed interface StudioRoute {
         val isCustomMode: Boolean = false,
     ) : StudioRoute
     data class PromoForm(val editingPromo: StudioPromo? = null) : StudioRoute
+    data class PublicInquiryForm(val initialDraft: StudioLead? = null) : StudioRoute
+    data object PublicPackagesCatalog : StudioRoute
+    data class ShareTemplates(
+        val initialPackageId: String? = null,
+        val initialLeadId: String? = null,
+    ) : StudioRoute
 }
 
 @Composable
 fun StudioAppShell(
     viewModel: StudioViewModel = viewModel(),
+    deepLinkUri: Uri? = null,
+    onDeepLinkConsumed: () -> Unit = {},
 ) {
     val ordersState by viewModel.ordersState.collectAsStateWithLifecycle()
     val clientsState by viewModel.clientsState.collectAsStateWithLifecycle()
@@ -127,6 +156,7 @@ fun StudioAppShell(
     val transactionsState by viewModel.transactionsState.collectAsStateWithLifecycle()
     val teamMembersState by viewModel.teamMembersState.collectAsStateWithLifecycle()
     val teamPaymentsState by viewModel.teamPaymentsState.collectAsStateWithLifecycle()
+    val chatTemplatesState by viewModel.chatTemplatesState.collectAsStateWithLifecycle()
     val profile by viewModel.profileState.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
     val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
@@ -148,6 +178,40 @@ fun StudioAppShell(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
+    LaunchedEffect(deepLinkUri) {
+        val uri = deepLinkUri ?: return@LaunchedEffect
+        val isInquiryLink = (uri.scheme == "kalastudio" && uri.host == "inquiry") ||
+            uri.path?.contains("inquiry", ignoreCase = true) == true
+        val isPackagesLink = (uri.scheme == "kalastudio" && uri.host == "paket") ||
+            uri.path?.contains("paket", ignoreCase = true) == true
+        when {
+            isInquiryLink -> {
+                val hasPrefill = listOf("name", "phone", "eventType", "source", "city", "date", "pkg", "notes")
+                    .any { !uri.getQueryParameter(it).isNullOrBlank() }
+                val draft = if (hasPrefill) {
+                    StudioLead(
+                        name = uri.getQueryParameter("name").orEmpty(),
+                        phone = uri.getQueryParameter("phone").orEmpty(),
+                        eventType = uri.getQueryParameter("eventType")?.ifBlank { "Wedding" } ?: "Wedding",
+                        source = uri.getQueryParameter("source")?.ifBlank { "Website" } ?: "Website",
+                        city = uri.getQueryParameter("city").orEmpty(),
+                        estimatedDate = uri.getQueryParameter("date").orEmpty(),
+                        interestedPackage = uri.getQueryParameter("pkg").orEmpty(),
+                        notes = uri.getQueryParameter("notes").orEmpty(),
+                    )
+                } else {
+                    null
+                }
+                route = StudioRoute.PublicInquiryForm(initialDraft = draft)
+            }
+
+            isPackagesLink -> {
+                route = StudioRoute.PublicPackagesCatalog
+            }
+        }
+        onDeepLinkConsumed()
+    }
+
     LaunchedEffect(feedbackMessage) {
         val msg = feedbackMessage
         if (!msg.isNullOrBlank()) {
@@ -156,26 +220,29 @@ fun StudioAppShell(
         }
     }
 
-    when (val activeRoute = route) {
-        StudioRoute.Profile -> {
-            ProfileScreen(
-                profile = profile,
-                ordersCount = orders.size,
-                leadsCount = leads.size,
-                clientsCount = clients.size,
-                packagesCount = packages.size,
-                teamCount = teamMembers.size,
-                amountsHidden = amountsHidden,
-                isSaving = isSaving,
-                onToggleAmountsHidden = { amountsHidden = !amountsHidden },
-                onSaveProfile = { updated -> viewModel.saveProfile(updated) },
-                onOpenPromos = { route = StudioRoute.Promos },
-                onOpenFinance = { route = StudioRoute.Finance },
-                onOpenTeam = { route = StudioRoute.Team },
-                onResetMockData = { viewModel.resetMockData() },
-                onBack = { route = StudioRoute.MainTabs },
-            )
-        }
+    Box(modifier = Modifier.fillMaxSize()) {
+        when (val activeRoute = route) {
+            StudioRoute.Profile -> {
+                ProfileScreen(
+                    profile = profile,
+                    ordersCount = orders.size,
+                    leadsCount = leads.size,
+                    clientsCount = clients.size,
+                    packagesCount = packages.size,
+                    teamCount = teamMembers.size,
+                    amountsHidden = amountsHidden,
+                    isSaving = isSaving,
+                    onToggleAmountsHidden = { amountsHidden = !amountsHidden },
+                    onSaveProfile = { updated -> viewModel.saveProfile(updated) },
+                    onOpenPromos = { route = StudioRoute.Promos },
+                    onOpenFinance = { route = StudioRoute.Finance },
+                    onOpenTeam = { route = StudioRoute.Team },
+                    onOpenPublicForm = { route = StudioRoute.PublicInquiryForm() },
+                    onOpenShareTemplates = { route = StudioRoute.ShareTemplates() },
+                    onResetMockData = { viewModel.resetMockData() },
+                    onBack = { route = StudioRoute.MainTabs },
+                )
+            }
 
         StudioRoute.Team -> {
             TeamDashboardScreen(
@@ -337,6 +404,7 @@ fun StudioAppShell(
             } else {
                 OrderDetailScreen(
                     order = liveOrder,
+                    packages = packages,
                     teamMembers = teamMembers,
                     cards = cards,
                     pockets = pockets,
@@ -354,6 +422,12 @@ fun StudioAppShell(
                             cardId = cardId,
                             pocketId = pocketId,
                             syncToFinance = syncToFinance,
+                        )
+                    },
+                    onUpdateAdditionalFees = { updatedFees ->
+                        viewModel.updateOrderAdditionalFees(
+                            orderId = liveOrder.id,
+                            additionalFees = updatedFees,
                         )
                     },
                     onUpdateAssignedTeam = { teamIds ->
@@ -418,15 +492,12 @@ fun StudioAppShell(
             } else {
                 LeadDetailScreen(
                     lead = liveLead,
+                    profile = profile,
                     onBack = { route = StudioRoute.MainTabs },
                     onConvertToOrder = { targetLead ->
                         viewModel.convertLeadToClientAndOrder(targetLead) { createdClient ->
-                            val matchedPkg = packages.firstOrNull {
-                                it.name.equals(targetLead.interestedPackage, ignoreCase = true)
-                            }
                             route = StudioRoute.OrderForm(
                                 preselectedClient = createdClient,
-                                preselectedPackage = matchedPkg,
                             )
                         }
                     },
@@ -441,6 +512,9 @@ fun StudioAppShell(
                             route = StudioRoute.MainTabs
                         }
                     },
+                    onOpenShareTemplate = { target ->
+                        route = StudioRoute.ShareTemplates(initialLeadId = target.id)
+                    },
                 )
             }
         }
@@ -448,7 +522,7 @@ fun StudioAppShell(
         is StudioRoute.LeadForm -> {
             LeadFormScreen(
                 initialLead = activeRoute.editingLead,
-                packages = packages,
+                profile = profile,
                 isSaving = isSaving,
                 onSave = { lead ->
                     viewModel.saveLead(lead) {
@@ -517,6 +591,9 @@ fun StudioAppShell(
                         viewModel.deletePackage(pkg.id)
                         route = StudioRoute.MainTabs
                     },
+                    onSharePackage = { pkg ->
+                        route = StudioRoute.ShareTemplates(initialPackageId = pkg.id)
+                    },
                 )
             }
         }
@@ -547,6 +624,75 @@ fun StudioAppShell(
                     }
                 },
                 onBack = { route = StudioRoute.Promos },
+            )
+        }
+
+        is StudioRoute.PublicInquiryForm -> {
+            PublicInquiryFormScreen(
+                profile = profile,
+                packages = packages,
+                initialDraft = activeRoute.initialDraft,
+                isSaving = isSaving,
+                onSubmitInquiry = { lead, onDone ->
+                    viewModel.submitPublicInquiry(lead, onDone)
+                },
+                onViewLeads = {
+                    currentTab = StudioTab.LEADS
+                    route = StudioRoute.MainTabs
+                },
+                onOpenPublicPackages = {
+                    route = StudioRoute.PublicPackagesCatalog
+                },
+                onFeedback = { msg -> viewModel.showFeedback(msg) },
+                onBack = { route = StudioRoute.MainTabs },
+            )
+        }
+
+        StudioRoute.PublicPackagesCatalog -> {
+            PublicPackagesCatalogScreen(
+                profile = profile,
+                packages = packages,
+                promos = promos,
+                onBack = { route = StudioRoute.MainTabs },
+                onInquirePackage = { pkg ->
+                    route = StudioRoute.PublicInquiryForm(
+                        initialDraft = StudioLead(
+                            eventType = if (pkg.category.contains("Wedding", ignoreCase = true)) "Wedding" else "Lainnya",
+                            notes = "Tertarik dengan paket: ${pkg.name}",
+                        )
+                    )
+                },
+                onOpenShareTemplates = { pkg ->
+                    route = StudioRoute.ShareTemplates(initialPackageId = pkg?.id)
+                },
+                onFeedback = { msg -> viewModel.showFeedback(msg) },
+            )
+        }
+
+        is StudioRoute.ShareTemplates -> {
+            ShareTemplatesScreen(
+                templatesState = chatTemplatesState,
+                profile = profile,
+                packages = packages,
+                leads = leads,
+                promos = promos,
+                initialPackageId = activeRoute.initialPackageId,
+                initialLeadId = activeRoute.initialLeadId,
+                isSaving = isSaving,
+                onSaveTemplate = { tpl, onDone ->
+                    viewModel.saveChatTemplate(tpl, onDone)
+                },
+                onDeleteTemplate = { tpl ->
+                    viewModel.deleteChatTemplate(tpl.id)
+                },
+                onOpenPublicPackages = {
+                    route = StudioRoute.PublicPackagesCatalog
+                },
+                onOpenPublicInquiry = {
+                    route = StudioRoute.PublicInquiryForm()
+                },
+                onFeedback = { msg -> viewModel.showFeedback(msg) },
+                onBack = { route = StudioRoute.MainTabs },
             )
         }
 
@@ -630,12 +776,16 @@ fun StudioAppShell(
 
                                 StudioTab.LEADS -> LeadsListScreen(
                                     leadsState = leadsState,
+                                    profile = profile,
                                     amountsHidden = amountsHidden,
                                     onToggleAmountsHidden = { amountsHidden = !amountsHidden },
                                     onProfileClick = { route = StudioRoute.Profile },
                                     onAddLeadClick = { route = StudioRoute.LeadForm() },
                                     onOpenLeadDetail = { lead -> route = StudioRoute.LeadDetail(lead.id) },
                                     onQuickNewOrder = { route = StudioRoute.OrderForm() },
+                                    onOpenPublicForm = { route = StudioRoute.PublicInquiryForm() },
+                                    onOpenShareTemplates = { lead -> route = StudioRoute.ShareTemplates(initialLeadId = lead?.id) },
+                                    onFeedback = { msg -> viewModel.showFeedback(msg) },
                                 )
 
                                 StudioTab.CLIENTS -> ClientsListScreen(
@@ -651,6 +801,7 @@ fun StudioAppShell(
 
                                 StudioTab.PACKAGES -> PackagesCatalogScreen(
                                     packagesState = packagesState,
+                                    profile = profile,
                                     amountsHidden = amountsHidden,
                                     onToggleAmountsHidden = { amountsHidden = !amountsHidden },
                                     onProfileClick = { route = StudioRoute.Profile },
@@ -660,12 +811,26 @@ fun StudioAppShell(
                                     onEditPackage = { pkg -> route = StudioRoute.PackageForm(editingPackage = pkg) },
                                     onCheckoutPackage = { pkg -> route = StudioRoute.OrderForm(preselectedPackage = pkg) },
                                     onDeletePackage = { pkg -> viewModel.deletePackage(pkg.id) },
+                                    onOpenShareTemplates = { pkg -> route = StudioRoute.ShareTemplates(initialPackageId = pkg?.id) },
+                                    onOpenPublicCatalog = { route = StudioRoute.PublicPackagesCatalog },
+                                    onFeedback = { msg -> viewModel.showFeedback(msg) },
                                 )
                             }
                         }
                     }
                 }
             }
+        }
+        }
+
+        if (route !is StudioRoute.MainTabs) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 12.dp),
+            )
         }
     }
 }

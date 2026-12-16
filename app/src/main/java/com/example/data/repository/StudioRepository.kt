@@ -1,7 +1,9 @@
 package com.example.data.repository
 
+import com.example.data.model.OrderAdditionalFee
 import com.example.data.model.StudioAccountCard
 import com.example.data.model.StudioCatalogConstants
+import com.example.data.model.StudioChatTemplate
 import com.example.data.model.StudioClient
 import com.example.data.model.StudioLead
 import com.example.data.model.StudioOrder
@@ -33,6 +35,7 @@ class StudioRepository {
     private val _transactions = MutableStateFlow(seedTransactions())
     private val _teamMembers = MutableStateFlow(seedTeamMembers())
     private val _teamPayments = MutableStateFlow(seedTeamPayments())
+    private val _chatTemplates = MutableStateFlow(seedChatTemplates())
 
     fun observeOrders(): Flow<List<StudioOrder>> = _orders.asStateFlow()
 
@@ -56,6 +59,8 @@ class StudioRepository {
 
     fun observeTeamPayments(): Flow<List<StudioTeamPayment>> = _teamPayments.asStateFlow()
 
+    fun observeChatTemplates(): Flow<List<StudioChatTemplate>> = _chatTemplates.asStateFlow()
+
     fun resetMockData() {
         _clients.value = seedClients()
         _packages.value = seedPackages()
@@ -68,6 +73,7 @@ class StudioRepository {
         _transactions.value = seedTransactions()
         _teamMembers.value = seedTeamMembers()
         _teamPayments.value = seedTeamPayments()
+        _chatTemplates.value = seedChatTemplates()
     }
 
     private fun adjustCardBalance(cardId: String, delta: Long) {
@@ -417,6 +423,35 @@ class StudioRepository {
                         order
                     }
                 }
+            }
+        }
+    }
+
+    suspend fun updateOrderAdditionalFees(
+        orderId: String,
+        additionalFees: List<OrderAdditionalFee>,
+    ): Result<Unit> {
+        return runCatching {
+            require(orderId.isNotBlank()) { "ID pesanan tidak valid." }
+            val existing = _orders.value.firstOrNull { it.id == orderId }
+                ?: throw IllegalArgumentException("Pesanan tidak ditemukan.")
+            val sanitizedFees = additionalFees
+                .filter { it.name.isNotBlank() }
+                .map { fee ->
+                    fee.copy(
+                        id = fee.id.ifBlank { "fee_${UUID.randomUUID().toString().take(8)}" },
+                        name = fee.name.trim(),
+                        amount = fee.amount.coerceAtLeast(0L),
+                        sourceType = fee.sourceType.ifBlank { "Manual" },
+                    )
+                }
+            val now = System.currentTimeMillis()
+            val updatedOrder = existing.copy(
+                additionalFees = sanitizedFees,
+                updatedAt = now,
+            )
+            _orders.update { list ->
+                list.map { if (it.id == orderId) updatedOrder else it }
             }
         }
     }
@@ -780,6 +815,42 @@ class StudioRepository {
         }
     }
 
+    suspend fun saveChatTemplate(template: StudioChatTemplate): Result<String> {
+        return runCatching {
+            require(template.title.isNotBlank()) { "Judul template chat wajib diisi." }
+            require(template.body.isNotBlank()) { "Isi pesan template wajib diisi." }
+            val now = System.currentTimeMillis()
+            if (template.id.isBlank()) {
+                val newId = "tpl_${UUID.randomUUID().toString().take(8)}"
+                val created = template.copy(
+                    id = newId,
+                    title = template.title.trim(),
+                    body = template.body.trim(),
+                    createdAt = now,
+                    updatedAt = now,
+                )
+                _chatTemplates.update { listOf(created) + it }
+                newId
+            } else {
+                val updated = template.copy(
+                    title = template.title.trim(),
+                    body = template.body.trim(),
+                    updatedAt = now,
+                )
+                _chatTemplates.update { list ->
+                    list.map { if (it.id == template.id) updated else it }
+                }
+                template.id
+            }
+        }
+    }
+
+    suspend fun deleteChatTemplate(templateId: String): Result<Unit> {
+        return runCatching {
+            _chatTemplates.update { list -> list.filterNot { it.id == templateId } }
+        }
+    }
+
     companion object {
         private fun seedProfile(): StudioProfile = StudioProfile()
 
@@ -927,68 +998,7 @@ class StudioRepository {
             ),
         )
 
-        private fun seedLeads(): List<StudioLead> = listOf(
-            StudioLead(
-                id = "led_salsa",
-                name = "Salsa & Bagas",
-                phone = "081290001122",
-                instagram = "@salsabagas",
-                source = "Instagram",
-                stage = "Penawaran",
-                eventType = "Wedding",
-                estimatedDate = "05/16/2027",
-                city = "Jakarta",
-                estimatedBudget = 12500000L,
-                interestedPackage = "Platinum Full Day",
-                followUpDate = "12/18/2026",
-                notes = "Sudah kirim PDF pricelist, tertarik bundling + photobooth.",
-            ),
-            StudioLead(
-                id = "led_rania",
-                name = "Rania & Fajar",
-                phone = "081377889900",
-                instagram = "@raniafajar",
-                source = "WhatsApp",
-                stage = "Survey / Meet",
-                eventType = "Pre-Wedding",
-                estimatedDate = "03/22/2027",
-                city = "Bandung",
-                estimatedBudget = 4500000L,
-                interestedPackage = "Pre-Wedding Gold",
-                followUpDate = "12/17/2026",
-                notes = "Jadwal Zoom meeting konsep outdoor Lembang minggu ini.",
-            ),
-            StudioLead(
-                id = "led_tasya",
-                name = "Tasya & Bryan",
-                phone = "081155667788",
-                instagram = "@tasyabryan",
-                source = "Wedding Expo",
-                stage = "Baru",
-                eventType = "Akad & Resepsi",
-                estimatedDate = "07/10/2027",
-                city = "Tangerang",
-                estimatedBudget = 10000000L,
-                interestedPackage = "Wedding Standard",
-                followUpDate = "12/16/2026",
-                notes = "Tanya ketersediaan tanggal & promo bundling expo.",
-            ),
-            StudioLead(
-                id = "led_putri",
-                name = "Putri & Alif",
-                phone = "085712345678",
-                instagram = "@putrialif",
-                source = "TikTok",
-                stage = "Dihubungi",
-                eventType = "Lamaran",
-                estimatedDate = "02/02/2027",
-                city = "Bekasi",
-                estimatedBudget = 3500000L,
-                interestedPackage = "Photobooth Unlimited",
-                followUpDate = "12/19/2026",
-                notes = "Menanyakan frame custom bertema sage green.",
-            ),
-        )
+        private fun seedLeads(): List<StudioLead> = emptyList()
         private fun seedClients(): List<StudioClient> = listOf(
             StudioClient(
                 id = "cli_aisyah",
@@ -1458,6 +1468,98 @@ class StudioRepository {
                 sourcePocketId = "pkt_tim",
                 bankAccount = "Mandiri 12400998877",
                 notes = "Honor MUA pengantin + 1 retouch resepsi.",
+            ),
+        )
+
+        private fun seedChatTemplates(): List<StudioChatTemplate> = listOf(
+            StudioChatTemplate(
+                id = "tpl_katalog_awal",
+                title = "Sapaan Awal & Share Link Paket Publik",
+                category = "Katalog Paket",
+                includePackageLink = true,
+                includeInquiryLink = true,
+                body = """Halo Kak {nama_klien}! 👋
+Terima kasih sudah menghubungi *{brand}*.
+
+Berikut link katalog paket foto & wedding terbaru kami lengkap dengan rincian durasi, hasil cetak, dan variasi harga:
+🔗 {link_paket}
+
+Untuk cek ketersediaan tanggal acara Kakak, silakan isi singkat form inquiry kami di sini ya:
+📝 {link_form}
+
+Kalau ada konsep khusus atau mau tanya paket yang paling pas, langsung balas chat ini saja ya Kak ✨""",
+            ),
+            StudioChatTemplate(
+                id = "tpl_paket_spesifik",
+                title = "Penawaran Paket Spesifik + Harga",
+                category = "Katalog Paket",
+                includePackageLink = true,
+                includeInquiryLink = false,
+                body = """Halo Kak {nama_klien}, sesuai diskusi kita sebelumnya, ini detail paket *{nama_paket}* dari *{brand}* 📸
+
+• Estimasi investasi: *{harga_paket}*
+• Durasi liputan: {durasi_paket}
+
+Detail lengkap benefit & hasil cetak bisa langsung Kakak lihat di halaman paket publik kami:
+🔗 {link_paket}
+
+Tanggal favorit cepat terisi—kabari kami ya kalau mau kami hold tanggalnya dulu 🙏""",
+            ),
+            StudioChatTemplate(
+                id = "tpl_followup_hangat",
+                title = "Follow-Up Ramah Cek Tanggal",
+                category = "Follow-Up",
+                includePackageLink = true,
+                includeInquiryLink = false,
+                body = """Halo Kak {nama_klien}, apa kabar? 😊
+Kami dari *{brand}* mau izin follow-up terkait rencana acara Kakak.
+
+Apakah sudah sempat lihat katalog paket terbaru kami di link berikut?
+🔗 {link_paket}
+
+Jika tanggal acaranya sudah fix, kabari kami ya agar tim bisa cek slot fotografer dan siapkan penawaran terbaiknya ✨""",
+            ),
+            StudioChatTemplate(
+                id = "tpl_promo_bundling",
+                title = "Share Promo & Bundling Aktif",
+                category = "Promo",
+                includePackageLink = true,
+                includeInquiryLink = true,
+                body = """Halo Kak {nama_klien}! ✨
+Kabar baik dari *{brand}* — saat ini masih tersedia promo *{kode_promo}* dengan potongan *{diskon_promo}* untuk booking minggu ini!
+
+Cek semua pilihan paketnya di katalog publik kami:
+🔗 {link_paket}
+
+Atau langsung amankan jadwal Kakak lewat form inquiry ini:
+📝 {link_form}""",
+            ),
+            StudioChatTemplate(
+                id = "tpl_form_inquiry",
+                title = "Kirim Link Form Inquiry Publik",
+                category = "Form Inquiry",
+                includePackageLink = false,
+                includeInquiryLink = true,
+                body = """Halo Kak {nama_klien} 👋
+Supaya kami bisa bantu cek jadwal tim *{brand}* dan rekomendasikan paket yang tepat, mohon bantuannya untuk mengisi form inquiry singkat berikut ya:
+
+📝 {link_form}
+
+Isinya cepat kok (Nama, WhatsApp, Kategori Acara, Lokasi & Tanggal Acara). Setelah terisi, tim kami akan segera kirimkan penawaran lengkapnya 😊""",
+            ),
+            StudioChatTemplate(
+                id = "tpl_katalog_meet",
+                title = "Undangan Konsultasi / Meeting Konsep",
+                category = "Follow-Up",
+                includePackageLink = true,
+                includeInquiryLink = false,
+                body = """Halo Kak {nama_klien} ✨
+Biar makin yakin dengan konsep dokumentasi acaranya nanti, yuk ngobrol santai bareng tim *{brand}* (bisa via Zoom / ketemu di studio).
+
+Sambil pilih-pilih jadwal, Kakak bisa lihat referensi paket lengkap kami di sini:
+🔗 {link_paket}
+
+Kira-kira Kakak longgar hari apa untuk diskusi singkat 15 menit? 😊""",
             ),
         )
     }

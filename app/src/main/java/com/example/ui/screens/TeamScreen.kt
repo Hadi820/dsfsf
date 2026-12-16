@@ -90,20 +90,26 @@ import com.example.data.model.StudioPocket
 import com.example.data.model.StudioProfile
 import com.example.data.model.StudioTeamMember
 import com.example.data.model.StudioTeamPayment
+import com.example.data.model.extractMonthYearKeyAndLabel
 import com.example.data.model.formatIdr
 import com.example.data.model.formatRp
 import com.example.data.model.todayFormattedDate
+import com.example.ui.components.NeoDataTableCard
 import com.example.ui.components.NeoDateField
 import com.example.ui.components.NeoDropdownField
+import com.example.ui.components.NeoDropdownFilterChip
 import com.example.ui.components.NeoEmptyStateCard
 import com.example.ui.components.NeoFilterChip
 import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoFullWidthSoftButton
 import com.example.ui.components.NeoGroupedCard
 import com.example.ui.components.NeoQuickAction
+import com.example.ui.components.NeoResetFilterChip
 import com.example.ui.components.NeoSectionHeader
 import com.example.ui.components.NeoSubScreenTopBar
+import com.example.ui.components.NeoTableColumn
 import com.example.ui.components.NeoThreeActionRow
+import com.example.ui.components.NeoViewModeToggle
 import com.example.ui.components.NeoVisibilityToggleButton
 import com.example.ui.components.ScrollToTopPillButton
 import com.example.ui.components.StatusDotText
@@ -114,12 +120,14 @@ import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.NeoAmber
 import com.example.ui.theme.NeoBlue
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoObsidian
+import com.example.ui.theme.NeoMetallicInkPrimary
+import com.example.ui.theme.NeoMetallicInkSecondary
 import com.example.ui.theme.NeoRed
 import com.example.ui.theme.NeoViolet
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
 import com.example.ui.theme.neoControlBorder
+import com.example.ui.theme.neoDividerColor
 import com.example.ui.theme.neoSoftMutedColor
 import com.example.ui.viewmodel.UiState
 import kotlinx.coroutines.launch
@@ -150,7 +158,15 @@ fun TeamDashboardScreen(
 
     var activeSectionTab by remember { mutableIntStateOf(0) } // 0 = Anggota Tim, 1 = Pembayaran
     var selectedCategoryFilter by remember { mutableStateOf("Semua") }
+    var selectedMemberStatusFilter by remember { mutableStateOf("Semua") } // "Semua", "Aktif", "Nonaktif"
+    var selectedMemberAssignFilter by remember { mutableStateOf("Semua") } // "Semua", "Ditugaskan", "Belum Ditugaskan"
+    var isMembersTableView by remember { mutableStateOf(false) }
+
     var selectedPaymentFilter by remember { mutableStateOf("Semua") }
+    var selectedPaymentCategoryFilter by remember { mutableStateOf("Semua") }
+    var selectedPaymentMonthFilter by remember { mutableStateOf("Semua") }
+    var isPaymentsTableView by remember { mutableStateOf(false) }
+
     var showSearchBar by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -158,30 +174,103 @@ fun TeamDashboardScreen(
     var showCreatePaymentSheet by remember { mutableStateOf(false) }
     var paymentToDelete by remember { mutableStateOf<StudioTeamPayment?>(null) }
 
-    val filteredMembers = remember(members, selectedCategoryFilter, searchQuery) {
+    val assignedCountByMemberId = remember(members, orders) {
+        members.associate { member -> member.id to orders.count { member.id in it.assignedTeamIds } }
+    }
+    val unpaidByMemberId = remember(payments) {
+        payments.filter { it.status != "Lunas" }
+            .groupBy { it.memberId }
+            .mapValues { (_, list) -> list.sumOf { it.amount } }
+    }
+
+    val paymentMonthOptions = remember(payments) {
+        val dynamic = payments.mapNotNull {
+            extractMonthYearKeyAndLabel(it.paidDate.ifBlank { it.eventDate })
+        }
+            .distinctBy { it.first }
+            .sortedByDescending { it.first }
+        listOf("Semua" to "Semua") + dynamic
+    }
+    val paymentMonthLabelByKey = remember(paymentMonthOptions) { paymentMonthOptions.toMap() }
+
+    val hasActiveMemberFilter = selectedCategoryFilter != "Semua" ||
+        selectedMemberStatusFilter != "Semua" ||
+        selectedMemberAssignFilter != "Semua" ||
+        searchQuery.isNotBlank()
+
+    val resetMemberFilters = {
+        selectedCategoryFilter = "Semua"
+        selectedMemberStatusFilter = "Semua"
+        selectedMemberAssignFilter = "Semua"
+        searchQuery = ""
+    }
+
+    val hasActivePaymentFilter = selectedPaymentFilter != "Semua" ||
+        selectedPaymentCategoryFilter != "Semua" ||
+        selectedPaymentMonthFilter != "Semua" ||
+        searchQuery.isNotBlank()
+
+    val resetPaymentFilters = {
+        selectedPaymentFilter = "Semua"
+        selectedPaymentCategoryFilter = "Semua"
+        selectedPaymentMonthFilter = "Semua"
+        searchQuery = ""
+    }
+
+    val filteredMembers = remember(
+        members,
+        assignedCountByMemberId,
+        selectedCategoryFilter,
+        selectedMemberStatusFilter,
+        selectedMemberAssignFilter,
+        searchQuery,
+    ) {
         val q = searchQuery.trim().lowercase()
         members.filter { member ->
+            val assignedCount = assignedCountByMemberId[member.id] ?: 0
             val matchesCat = selectedCategoryFilter == "Semua" || member.category == selectedCategoryFilter
+            val matchesStatus = when (selectedMemberStatusFilter) {
+                "Aktif" -> member.active
+                "Nonaktif" -> !member.active
+                else -> true
+            }
+            val matchesAssign = when (selectedMemberAssignFilter) {
+                "Ditugaskan" -> assignedCount > 0
+                "Belum Ditugaskan" -> assignedCount == 0
+                else -> true
+            }
             val matchesQ = q.isEmpty() ||
                 member.name.lowercase().contains(q) ||
                 member.role.lowercase().contains(q) ||
                 member.phone.lowercase().contains(q) ||
                 member.email.lowercase().contains(q) ||
-                member.category.lowercase().contains(q)
-            matchesCat && matchesQ
+                member.category.lowercase().contains(q) ||
+                member.bankAccount.lowercase().contains(q)
+            matchesCat && matchesStatus && matchesAssign && matchesQ
         }
     }
 
-    val filteredPayments = remember(payments, selectedPaymentFilter, searchQuery) {
+    val filteredPayments = remember(
+        payments,
+        selectedPaymentFilter,
+        selectedPaymentCategoryFilter,
+        selectedPaymentMonthFilter,
+        searchQuery,
+    ) {
         val q = searchQuery.trim().lowercase()
         payments.filter { p ->
             val matchesStatus = selectedPaymentFilter == "Semua" || p.status == selectedPaymentFilter
+            val matchesCat = selectedPaymentCategoryFilter == "Semua" ||
+                p.memberCategory.equals(selectedPaymentCategoryFilter, ignoreCase = true)
+            val matchesMonth = selectedPaymentMonthFilter == "Semua" ||
+                extractMonthYearKeyAndLabel(p.paidDate.ifBlank { p.eventDate })?.first == selectedPaymentMonthFilter
             val matchesQ = q.isEmpty() ||
                 p.memberName.lowercase().contains(q) ||
                 p.memberRole.lowercase().contains(q) ||
                 p.eventName.lowercase().contains(q) ||
-                p.orderNumber.lowercase().contains(q)
-            matchesStatus && matchesQ
+                p.orderNumber.lowercase().contains(q) ||
+                p.paymentMethod.lowercase().contains(q)
+            matchesStatus && matchesCat && matchesMonth && matchesQ
         }
     }
 
@@ -239,8 +328,8 @@ fun TeamDashboardScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .navigationBarsPadding(),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // Peeking metallic header + white rounded hero sheet
                     item {
@@ -249,13 +338,13 @@ fun TeamDashboardScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heroScrollParallax(teamListState)
-                                    .padding(horizontal = 24.dp),
+                                    .padding(horizontal = 16.dp),
                             ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
-                                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)),
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.img_card_metallic),
@@ -266,7 +355,7 @@ fun TeamDashboardScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -276,12 +365,12 @@ fun TeamDashboardScreen(
                                             fontFamily = JetBrainsMono,
                                             fontWeight = FontWeight.SemiBold,
                                         ),
-                                        color = Color(0xFF3F3F46),
+                                        color = NeoMetallicInkPrimary,
                                     )
                                     Text(
                                         text = "${members.size} PERSONEL",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFF52525B),
+                                        color = NeoMetallicInkSecondary,
                                     )
                                 }
                             }
@@ -289,10 +378,10 @@ fun TeamDashboardScreen(
 
                         Surface(
                             shape = RoundedCornerShape(
-                                topStart = 28.dp,
-                                topEnd = 28.dp,
-                                bottomStart = 24.dp,
-                                bottomEnd = 24.dp,
+                                topStart = 22.dp,
+                                topEnd = 22.dp,
+                                bottomStart = 20.dp,
+                                bottomEnd = 20.dp,
                             ),
                             color = MaterialTheme.colorScheme.surface,
                             border = neoCardBorder(),
@@ -300,8 +389,8 @@ fun TeamDashboardScreen(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -407,35 +496,37 @@ fun TeamDashboardScreen(
                 // Segmented tab switcher: Daftar Tim | Tab Pembayaran
                 item {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = neoSoftMutedColor(),
                         border = neoControlBorder(),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = 16.dp),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             listOf("Daftar Tim (${members.size})", "Pembayaran (${payments.size})").forEachIndexed { idx, label ->
                                 val selected = activeSectionTab == idx
                                 Surface(
                                     onClick = { activeSectionTab = idx },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 42.dp)
                                         .testTag(if (idx == 0) "team_tab_members" else "team_tab_payments"),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Text(
                                             text = label,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                            ),
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -490,7 +581,7 @@ fun TeamDashboardScreen(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp)
+                                    .padding(horizontal = 16.dp)
                                     .testTag("team_search_input"),
                             )
                         }
@@ -500,21 +591,53 @@ fun TeamDashboardScreen(
                 if (activeSectionTab == 0) {
                     // Tab 1: Daftar Tim / Freelance / Vendor
                     item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            val categoryTabs = listOf("Semua") + StudioCatalogConstants.teamCategories
-                            categoryTabs.forEach { cat ->
-                                NeoFilterChip(
-                                    label = cat,
-                                    selected = selectedCategoryFilter == cat,
-                                    onClick = { selectedCategoryFilter = cat },
-                                    testTag = "team_category_chip_$cat",
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                val categoryTabs = listOf("Semua") + StudioCatalogConstants.teamCategories
+                                categoryTabs.forEach { cat ->
+                                    NeoFilterChip(
+                                        label = cat,
+                                        selected = selectedCategoryFilter == cat,
+                                        onClick = { selectedCategoryFilter = cat },
+                                        testTag = "team_category_chip_$cat",
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                NeoDropdownFilterChip(
+                                    prefixLabel = "Status",
+                                    selectedValue = selectedMemberStatusFilter,
+                                    options = listOf("Semua", "Aktif", "Nonaktif"),
+                                    onSelected = { selectedMemberStatusFilter = it },
+                                    testTag = "team_member_filter_status",
                                 )
+                                NeoDropdownFilterChip(
+                                    prefixLabel = "Penugasan",
+                                    selectedValue = selectedMemberAssignFilter,
+                                    options = listOf("Semua", "Ditugaskan", "Belum Ditugaskan"),
+                                    onSelected = { selectedMemberAssignFilter = it },
+                                    testTag = "team_member_filter_assign",
+                                )
+                                if (hasActiveMemberFilter) {
+                                    NeoResetFilterChip(
+                                        onClick = resetMemberFilters,
+                                        testTag = "team_member_filter_reset",
+                                    )
+                                }
                             }
                         }
                     }
@@ -535,13 +658,13 @@ fun TeamDashboardScreen(
 
                         is UiState.Error -> {
                             item {
-                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                     NeoGroupedCard {
                                         Text(
                                             text = teamMembersState.message,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.padding(16.dp),
+                                            modifier = Modifier.padding(14.dp),
                                         )
                                     }
                                 }
@@ -551,13 +674,33 @@ fun TeamDashboardScreen(
                         is UiState.Success -> {
                             item {
                                 Column(
-                                    modifier = Modifier.padding(horizontal = 20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    NeoSectionHeader(
-                                        title = "Daftar Tim, Freelance & Vendor",
-                                        trailingText = "${filteredMembers.size} personel",
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Daftar Tim, Freelance & Vendor",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Text(
+                                                text = "${filteredMembers.size} dari ${members.size} personel",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        NeoViewModeToggle(
+                                            isTableView = isMembersTableView,
+                                            onToggle = { isMembersTableView = it },
+                                            testTagPrefix = "team_members",
+                                        )
+                                    }
                                     if (filteredMembers.isEmpty()) {
                                         NeoEmptyStateCard(
                                             icon = Icons.Outlined.Groups,
@@ -565,23 +708,103 @@ fun TeamDashboardScreen(
                                             message = if (members.isEmpty()) {
                                                 "Tambahkan data karyawan, freelancer, atau vendor agar manajemen Acara Pernikahan dan honor lebih rapi."
                                             } else {
-                                                "Coba ubah kategori atau kata kunci pencarian."
+                                                "Coba ubah kategori, status, atau kata kunci pencarian."
                                             },
-                                            actionLabel = if (members.isEmpty()) "Tambah Tim / Vendor" else "Tampilkan Semua",
+                                            actionLabel = if (members.isEmpty()) "Tambah Tim / Vendor" else "Reset Filter",
                                             onAction = {
                                                 if (members.isEmpty()) {
                                                     onAddMemberClick()
                                                 } else {
-                                                    selectedCategoryFilter = "Semua"
-                                                    searchQuery = ""
+                                                    resetMemberFilters()
                                                 }
                                             },
                                             testTag = "empty_add_team_button",
                                         )
+                                    } else if (isMembersTableView) {
+                                        val columns = remember(assignedCountByMemberId, unpaidByMemberId, amountsHidden) {
+                                            listOf(
+                                                NeoTableColumn<StudioTeamMember>(
+                                                    header = "Nama Personel",
+                                                    width = 148.dp,
+                                                    isBold = true,
+                                                    value = { it.name },
+                                                ),
+                                                NeoTableColumn(
+                                                    header = "Kategori",
+                                                    width = 118.dp,
+                                                    value = { it.category },
+                                                ),
+                                                NeoTableColumn(
+                                                    header = "Posisi / Role",
+                                                    width = 148.dp,
+                                                    value = { it.role },
+                                                ),
+                                                NeoTableColumn(
+                                                    header = "Telepon",
+                                                    width = 128.dp,
+                                                    isMono = true,
+                                                    value = { it.phone },
+                                                ),
+                                                NeoTableColumn(
+                                                    header = "Email",
+                                                    width = 165.dp,
+                                                    value = { it.email },
+                                                ),
+                                                NeoTableColumn(
+                                                    header = "Honor Standar",
+                                                    width = 136.dp,
+                                                    alignEnd = true,
+                                                    isMono = true,
+                                                    value = { if (it.defaultFee > 0L) mask(it.defaultFee) else "-" },
+                                                ),
+                                                NeoTableColumn(
+                                                    header = "Rekening",
+                                                    width = 168.dp,
+                                                    isMono = true,
+                                                    value = { it.bankAccount },
+                                                ),
+                                                NeoTableColumn(
+                                                    header = "Jml Acara",
+                                                    width = 86.dp,
+                                                    alignEnd = true,
+                                                    isMono = true,
+                                                    value = { "${assignedCountByMemberId[it.id] ?: 0}" },
+                                                ),
+                                                NeoTableColumn(
+                                                    header = "Honor Pending",
+                                                    width = 136.dp,
+                                                    alignEnd = true,
+                                                    isMono = true,
+                                                    accentColor = { m ->
+                                                        if ((unpaidByMemberId[m.id] ?: 0L) > 0L) NeoAmber else null
+                                                    },
+                                                    value = { mask(unpaidByMemberId[it.id] ?: 0L) },
+                                                ),
+                                                NeoTableColumn(
+                                                    header = "Status",
+                                                    width = 86.dp,
+                                                    isBold = true,
+                                                    accentColor = { m -> if (m.active) NeoEmerald else NeoRed },
+                                                    value = { if (it.active) "Aktif" else "Nonaktif" },
+                                                ),
+                                                NeoTableColumn(
+                                                    header = "Catatan",
+                                                    width = 200.dp,
+                                                    value = { it.notes },
+                                                ),
+                                            )
+                                        }
+                                        NeoDataTableCard(
+                                            items = filteredMembers,
+                                            columns = columns,
+                                            onRowClick = onOpenMemberDetail,
+                                            testTagPrefix = "team_members",
+                                            tableTitle = "Tabel Anggota Tim & Vendor",
+                                        )
                                     } else {
                                         NeoGroupedCard {
                                             filteredMembers.forEachIndexed { idx, member ->
-                                                val assignedCount = orders.count { member.id in it.assignedTeamIds }
+                                                val assignedCount = assignedCountByMemberId[member.id] ?: 0
                                                 TeamMemberListRow(
                                                     member = member,
                                                     assignedEventCount = assignedCount,
@@ -591,8 +814,8 @@ fun TeamDashboardScreen(
                                                 )
                                                 if (idx < filteredMembers.lastIndex) {
                                                     HorizontalDivider(
-                                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                                        color = neoDividerColor(),
                                                     )
                                                 }
                                             }
@@ -602,7 +825,7 @@ fun TeamDashboardScreen(
                             }
 
                             item {
-                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                     NeoFullWidthSoftButton(
                                         text = "Tambah Tim / Vendor Baru",
                                         icon = Icons.Rounded.Add,
@@ -616,58 +839,203 @@ fun TeamDashboardScreen(
                 } else {
                     // Tab 2: Tab Pembayaran Honor & Vendor
                     item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            listOf("Semua", "Belum Dibayar", "Lunas").forEach { st ->
-                                NeoFilterChip(
-                                    label = st,
-                                    selected = selectedPaymentFilter == st,
-                                    onClick = { selectedPaymentFilter = st },
-                                    testTag = "team_payment_filter_$st",
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                listOf("Semua", "Belum Dibayar", "Lunas").forEach { st ->
+                                    NeoFilterChip(
+                                        label = st,
+                                        selected = selectedPaymentFilter == st,
+                                        onClick = { selectedPaymentFilter = st },
+                                        testTag = "team_payment_filter_$st",
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                NeoDropdownFilterChip(
+                                    prefixLabel = "Kategori",
+                                    selectedValue = selectedPaymentCategoryFilter,
+                                    options = listOf("Semua") + StudioCatalogConstants.teamCategories,
+                                    onSelected = { selectedPaymentCategoryFilter = it },
+                                    testTag = "team_payment_filter_category",
                                 )
+                                if (paymentMonthOptions.size > 1) {
+                                    NeoDropdownFilterChip(
+                                        prefixLabel = "Periode",
+                                        selectedValue = selectedPaymentMonthFilter,
+                                        options = paymentMonthOptions.map { it.first },
+                                        optionLabel = { key -> paymentMonthLabelByKey[key] ?: key },
+                                        onSelected = { selectedPaymentMonthFilter = it },
+                                        testTag = "team_payment_filter_month",
+                                    )
+                                }
+                                if (hasActivePaymentFilter) {
+                                    NeoResetFilterChip(
+                                        onClick = resetPaymentFilters,
+                                        testTag = "team_payment_filter_reset",
+                                    )
+                                }
                             }
                         }
                     }
 
                     item {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = neoSoftMutedColor(),
+                            border = neoControlBorder(),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
+                                .padding(horizontal = 16.dp),
                         ) {
                             Text(
                                 text = "Nominal default diambil dari Pembayaran Standar anggota dan dapat disesuaikan per acara di sini.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier.padding(12.dp),
                             )
                         }
                     }
 
                     item {
                         Column(
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            NeoSectionHeader(
-                                title = "Jadwal & Riwayat Pembayaran",
-                                trailingText = "${filteredPayments.size} item",
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Jadwal & Riwayat Pembayaran",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = "${filteredPayments.size} dari ${payments.size} item",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                NeoViewModeToggle(
+                                    isTableView = isPaymentsTableView,
+                                    onToggle = { isPaymentsTableView = it },
+                                    testTagPrefix = "team_payments",
+                                )
+                            }
                             if (filteredPayments.isEmpty()) {
                                 NeoEmptyStateCard(
                                     icon = Icons.Outlined.Payments,
-                                    title = "Belum ada pembayaran honor",
-                                    message = "Buat jadwal atau catat pembayaran honor tim internal, freelance, dan vendor untuk setiap acara.",
-                                    actionLabel = "Catat Pembayaran Honor",
-                                    onAction = { showCreatePaymentSheet = true },
+                                    title = if (payments.isEmpty()) "Belum ada pembayaran honor" else "Pembayaran tidak ditemukan",
+                                    message = if (payments.isEmpty()) {
+                                        "Buat jadwal atau catat pembayaran honor tim internal, freelance, dan vendor untuk setiap acara."
+                                    } else {
+                                        "Coba ubah filter status, kategori, atau kata kunci pencarian."
+                                    },
+                                    actionLabel = if (payments.isEmpty()) "Catat Pembayaran Honor" else "Reset Filter",
+                                    onAction = {
+                                        if (payments.isEmpty()) showCreatePaymentSheet = true else resetPaymentFilters()
+                                    },
                                     testTag = "empty_add_team_payment_button",
+                                )
+                            } else if (isPaymentsTableView) {
+                                val columns = remember(amountsHidden) {
+                                    listOf(
+                                        NeoTableColumn<StudioTeamPayment>(
+                                            header = "Personel",
+                                            width = 148.dp,
+                                            isBold = true,
+                                            value = { it.memberName },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Kategori",
+                                            width = 115.dp,
+                                            value = { it.memberCategory },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Posisi",
+                                            width = 140.dp,
+                                            value = { it.memberRole },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Kode Order",
+                                            width = 118.dp,
+                                            isMono = true,
+                                            value = { it.orderNumber },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Acara",
+                                            width = 180.dp,
+                                            value = { it.eventName },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Tgl Acara",
+                                            width = 108.dp,
+                                            isMono = true,
+                                            value = { it.eventDate },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Nominal",
+                                            width = 136.dp,
+                                            alignEnd = true,
+                                            isMono = true,
+                                            isBold = true,
+                                            accentColor = { p -> if (p.status == "Lunas") NeoEmerald else NeoAmber },
+                                            value = { mask(it.amount) },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Status",
+                                            width = 118.dp,
+                                            isBold = true,
+                                            accentColor = { p -> if (p.status == "Lunas") NeoEmerald else NeoAmber },
+                                            value = { it.status },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Metode",
+                                            width = 128.dp,
+                                            value = { it.paymentMethod },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Rekening Tujuan",
+                                            width = 165.dp,
+                                            isMono = true,
+                                            value = { it.bankAccount },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Tgl Bayar",
+                                            width = 108.dp,
+                                            isMono = true,
+                                            value = { it.paidDate },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Catatan",
+                                            width = 200.dp,
+                                            value = { it.notes },
+                                        ),
+                                    )
+                                }
+                                NeoDataTableCard(
+                                    items = filteredPayments,
+                                    columns = columns,
+                                    onRowClick = { editingPaymentSheet = it },
+                                    testTagPrefix = "team_payments",
+                                    tableTitle = "Tabel Pembayaran Honor Tim",
                                 )
                             } else {
                                 NeoGroupedCard {
@@ -680,8 +1048,8 @@ fun TeamDashboardScreen(
                                         )
                                         if (idx < filteredPayments.lastIndex) {
                                             HorizontalDivider(
-                                                modifier = Modifier.padding(horizontal = 16.dp),
-                                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                                modifier = Modifier.padding(horizontal = 14.dp),
+                                                color = neoDividerColor(),
                                             )
                                         }
                                     }
@@ -691,7 +1059,7 @@ fun TeamDashboardScreen(
                     }
 
                     item {
-                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                             NeoFullWidthSoftButton(
                                 text = "Tambah Pembayaran Honor",
                                 icon = Icons.Rounded.Add,
@@ -826,14 +1194,14 @@ fun TeamMemberDetailScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
                     .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 NeoGroupedCard {
                     Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -873,7 +1241,7 @@ fun TeamMemberDetailScreen(
                             }
                         }
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                        HorizontalDivider(color = neoDividerColor())
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -931,8 +1299,8 @@ fun TeamMemberDetailScreen(
                 NeoGroupedCard {
                     TeamDetailInfoRow(Icons.Outlined.Phone, "Nomor Telepon", member.phone)
                     HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = neoDividerColor(),
                     )
                     TeamDetailInfoRow(
                         Icons.Outlined.Email,
@@ -940,8 +1308,8 @@ fun TeamMemberDetailScreen(
                         member.email.ifBlank { "Tidak dicantumkan" },
                     )
                     HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        color = neoDividerColor(),
                     )
                     TeamDetailInfoRow(
                         Icons.Outlined.AccountBalance,
@@ -950,8 +1318,8 @@ fun TeamMemberDetailScreen(
                     )
                     if (member.notes.isNotBlank()) {
                         HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            color = neoDividerColor(),
                         )
                         TeamDetailInfoRow(Icons.Outlined.Badge, "Catatan", member.notes)
                     }
@@ -976,16 +1344,16 @@ fun TeamMemberDetailScreen(
                                     .fillMaxWidth()
                                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     .clickable { onOpenOrder(order) }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Event,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = order.eventName,
@@ -1009,8 +1377,8 @@ fun TeamMemberDetailScreen(
                             }
                             if (idx < assignedOrders.lastIndex) {
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    color = neoDividerColor(),
                                 )
                             }
                         }
@@ -1039,8 +1407,8 @@ fun TeamMemberDetailScreen(
                             )
                             if (idx < memberPayments.lastIndex) {
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    color = neoDividerColor(),
                                 )
                             }
                         }
@@ -1470,7 +1838,7 @@ private fun TeamMemberListRow(
             .fillMaxWidth()
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 11.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1479,9 +1847,9 @@ private fun TeamMemberListRow(
             photoUri = member.photoUri,
             bgColor = bg,
             tintColor = tint,
-            size = 44.dp,
+            size = 40.dp,
         )
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = member.name,
@@ -1516,7 +1884,7 @@ private fun TeamMemberListRow(
                 )
             }
         }
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = when {
@@ -1558,14 +1926,14 @@ private fun TeamPaymentRow(
             .fillMaxWidth()
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 11.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .size(38.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .background(bg),
             contentAlignment = Alignment.Center,
         ) {
@@ -1573,10 +1941,10 @@ private fun TeamPaymentRow(
                 imageVector = Icons.Outlined.Payments,
                 contentDescription = null,
                 tint = tint,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = payment.memberName,
@@ -1594,7 +1962,7 @@ private fun TeamPaymentRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = if (amountsHidden) "IDR. •••••" else formatIdr(payment.amount),
@@ -1666,7 +2034,7 @@ private fun TeamDetailInfoRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
@@ -1675,9 +2043,9 @@ private fun TeamDetailInfoRow(
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .padding(top = 2.dp)
-                .size(20.dp),
+                .size(18.dp),
         )
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,

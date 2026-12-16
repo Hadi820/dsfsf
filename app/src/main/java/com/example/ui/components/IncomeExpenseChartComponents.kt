@@ -361,7 +361,7 @@ fun IncomeExpenseChartTabContent(
         modifier = modifier
             .fillMaxWidth()
             .testTag("income_expense_chart_card"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Controls Row: Grouping Pills + Chart Type Toggle (Bar vs Area)
         Row(
@@ -369,7 +369,7 @@ fun IncomeExpenseChartTabContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 ChartGrouping.entries.forEachIndexed { idx, group ->
                     val isSelected = grouping == idx
                     val bg by animateColorAsState(
@@ -378,7 +378,7 @@ fun IncomeExpenseChartTabContent(
                         label = "chart_group_bg",
                     )
                     val fg by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                         animationSpec = tween(160),
                         label = "chart_group_fg",
                     )
@@ -388,11 +388,11 @@ fun IncomeExpenseChartTabContent(
                         color = bg,
                         border = if (isSelected) null else neoControlBorder(),
                         modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
+                            .defaultMinSize(minWidth = 44.dp, minHeight = 28.dp)
                             .testTag("chart_grouping_${group.tag}"),
                     ) {
                         Box(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -430,11 +430,11 @@ fun IncomeExpenseChartTabContent(
                             color = pillBg,
                             shadowElevation = if (active && !LocalAppDarkTheme.current) 1.dp else 0.dp,
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 36.dp, minHeight = 30.dp)
+                                .defaultMinSize(minWidth = 34.dp, minHeight = 26.dp)
                                 .testTag("chart_mode_${mode.tag}"),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
@@ -442,7 +442,7 @@ fun IncomeExpenseChartTabContent(
                                     imageVector = if (mode == ChartVisualMode.BAR) Icons.Outlined.BarChart else Icons.Outlined.ShowChart,
                                     contentDescription = mode.label,
                                     tint = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(14.dp),
+                                    modifier = Modifier.size(13.dp),
                                 )
                                 Text(
                                     text = mode.label,
@@ -461,7 +461,7 @@ fun IncomeExpenseChartTabContent(
 
         if (points.isEmpty()) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = neoSoftMutedColor(),
                 border = neoControlBorder(),
                 modifier = Modifier.fillMaxWidth(),
@@ -470,7 +470,7 @@ fun IncomeExpenseChartTabContent(
                     text = "Belum ada transaksi pemasukan atau pengeluaran untuk divisualisasikan.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(12.dp),
                 )
             }
         } else {
@@ -479,7 +479,7 @@ fun IncomeExpenseChartTabContent(
 
             // Recharts-style Interactive Tooltip Card
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = neoSoftMutedColor(),
                 border = neoControlBorder(),
                 modifier = Modifier
@@ -487,7 +487,7 @@ fun IncomeExpenseChartTabContent(
                     .testTag("chart_active_tooltip"),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(
@@ -554,7 +554,7 @@ fun IncomeExpenseChartTabContent(
                 onSelectIndex = { idx -> selectedIndex = idx },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(196.dp)
+                    .height(156.dp)
                     .testTag("chart_canvas"),
             )
 
@@ -669,12 +669,12 @@ private fun CashflowInteractiveCanvas(
 ) {
     val textMeasurer: TextMeasurer = rememberTextMeasurer()
     val isDark = LocalAppDarkTheme.current
-    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.28f else 0.55f)
+    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.42f else 0.72f)
     val axisLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val activeLabelColor = MaterialTheme.colorScheme.onSurface
-    val highlightBgColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.14f else 0.08f)
+    val highlightBgColor = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.08f)
     val nodeInnerColor = MaterialTheme.colorScheme.surface
-    val crosshairColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+    val crosshairColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
 
     val rawMax = remember(points) {
         points.maxOfOrNull { max(it.income, it.expense) } ?: 0L
@@ -988,12 +988,12 @@ fun DashboardIncomeExpenseMiniChart(
 
     val textMeasurer = rememberTextMeasurer()
     val xLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
     val xStyle = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium, color = xLabelColor)
 
     Surface(
         onClick = onOpenFinance,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = neoSoftMutedColor(),
         border = neoControlBorder(),
         modifier = modifier
@@ -1001,8 +1001,8 @@ fun DashboardIncomeExpenseMiniChart(
             .testTag("dashboard_income_expense_mini_chart"),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1029,7 +1029,7 @@ fun DashboardIncomeExpenseMiniChart(
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(82.dp),
+                    .height(72.dp),
             ) {
                 val bottomPad = 18.dp.toPx()
                 val topPad = 4.dp.toPx()

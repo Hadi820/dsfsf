@@ -85,13 +85,16 @@ import com.example.data.model.StudioOrder
 import com.example.data.model.StudioPocket
 import com.example.data.model.StudioProfile
 import com.example.data.model.StudioTransaction
+import com.example.data.model.extractMonthYearKeyAndLabel
 import com.example.data.model.formatIdr
 import com.example.data.model.formatRp
 import com.example.data.model.todayFormattedDate
 import com.example.ui.components.AnimatedScrollReveal
 import com.example.ui.components.FinanceAnalyticsSection
+import com.example.ui.components.NeoDataTableCard
 import com.example.ui.components.NeoDateField
 import com.example.ui.components.NeoDropdownField
+import com.example.ui.components.NeoDropdownFilterChip
 import com.example.ui.components.NeoEmptyStateCard
 import com.example.ui.components.NeoFilterChip
 import com.example.ui.components.NeoFormTextField
@@ -100,9 +103,12 @@ import com.example.ui.components.NeoGroupedCard
 import com.example.ui.components.NeoListRowItem
 import com.example.ui.components.NeoPhotoPickerField
 import com.example.ui.components.NeoQuickAction
+import com.example.ui.components.NeoResetFilterChip
 import com.example.ui.components.NeoSectionHeader
 import com.example.ui.components.NeoSubScreenTopBar
+import com.example.ui.components.NeoTableColumn
 import com.example.ui.components.NeoThreeActionRow
+import com.example.ui.components.NeoViewModeToggle
 import com.example.ui.components.NeoVisibilityToggleButton
 import com.example.ui.components.ScrollToTopPillButton
 import com.example.ui.components.StudioBankCardVisual
@@ -114,13 +120,26 @@ import com.example.ui.components.rememberIsScrolled
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.NeoEmerald
 import com.example.ui.theme.NeoEmeraldBg
+import com.example.ui.theme.NeoEmeraldBorder
+import com.example.ui.theme.NeoEmeraldInk
+import com.example.ui.theme.NeoIndigo
+import com.example.ui.theme.NeoIndigoBg
+import com.example.ui.theme.NeoIndigoBorder
+import com.example.ui.theme.NeoIndigoInk
+import com.example.ui.theme.NeoMetallicInkPrimary
+import com.example.ui.theme.NeoMetallicInkSecondary
 import com.example.ui.theme.NeoRed
 import com.example.ui.theme.NeoRedBg
+import com.example.ui.theme.NeoRedBorder
+import com.example.ui.theme.NeoRedInk
 import com.example.ui.theme.NeoViolet
 import com.example.ui.theme.NeoVioletBg
+import com.example.ui.theme.NeoVioletBorder
+import com.example.ui.theme.NeoVioletInk
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
 import com.example.ui.theme.neoControlBorder
+import com.example.ui.theme.neoDividerColor
 import com.example.ui.theme.neoSemanticBg
 import com.example.ui.theme.neoSoftButtonColor
 import com.example.ui.theme.neoSoftMutedColor
@@ -171,6 +190,10 @@ fun FinanceScreen(
     var selectedCardCategory by remember { mutableStateOf("Semua") }
     var selectedTypeFilter by remember { mutableStateOf("Semua") }
     var selectedAccountFilter by remember { mutableStateOf("Semua") } // "Semua", "card:<id>", "pocket:<id>"
+    var selectedCategoryFilter by remember { mutableStateOf("Semua") }
+    var selectedMonthFilter by remember { mutableStateOf("Semua") } // "Semua" or "yyyy-MM"
+    var selectedAmountRangeFilter by remember { mutableStateOf("Semua") } // "Semua", "< 1 Jt", "1 - 5 Jt", "> 5 Jt"
+    var isTableView by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
@@ -188,13 +211,53 @@ fun FinanceScreen(
 
     var transferSheetConfig by remember { mutableStateOf<TransferSheetConfig?>(null) }
 
+    val availableTxCategories = remember(transactions) {
+        listOf("Semua") + (
+            transactions.map { it.category.trim() }.filter { it.isNotBlank() } +
+                StudioCatalogConstants.incomeCategories +
+                StudioCatalogConstants.expenseCategories
+            ).distinct()
+    }
+    val monthOptions = remember(transactions) {
+        val dynamicMonths = transactions.mapNotNull { extractMonthYearKeyAndLabel(it.date) }
+            .distinctBy { it.first }
+            .sortedByDescending { it.first }
+        listOf("Semua" to "Semua") + dynamicMonths
+    }
+    val monthLabelByKey = remember(monthOptions) { monthOptions.toMap() }
+    val amountRangeOptions = remember { listOf("Semua", "< 1 Jt", "1 - 5 Jt", "> 5 Jt") }
+
+    val hasActiveTxFilter = selectedTypeFilter != "Semua" ||
+        selectedAccountFilter != "Semua" ||
+        selectedCategoryFilter != "Semua" ||
+        selectedMonthFilter != "Semua" ||
+        selectedAmountRangeFilter != "Semua" ||
+        searchQuery.isNotBlank()
+
+    val resetAllTxFilters = {
+        selectedTypeFilter = "Semua"
+        selectedAccountFilter = "Semua"
+        selectedCategoryFilter = "Semua"
+        selectedMonthFilter = "Semua"
+        selectedAmountRangeFilter = "Semua"
+        searchQuery = ""
+    }
+
     val filteredCards = remember(cards, selectedCardCategory) {
         cards.filter { card ->
             selectedCardCategory == "Semua" || card.category.equals(selectedCardCategory, ignoreCase = true)
         }
     }
 
-    val filteredTransactions = remember(transactions, selectedTypeFilter, selectedAccountFilter, searchQuery) {
+    val filteredTransactions = remember(
+        transactions,
+        selectedTypeFilter,
+        selectedAccountFilter,
+        selectedCategoryFilter,
+        selectedMonthFilter,
+        selectedAmountRangeFilter,
+        searchQuery,
+    ) {
         transactions.filter { tx ->
             val matchesType = selectedTypeFilter == "Semua" || tx.type == selectedTypeFilter
             val matchesAccount = when {
@@ -209,6 +272,16 @@ fun FinanceScreen(
                 }
                 else -> true
             }
+            val matchesCategory = selectedCategoryFilter == "Semua" ||
+                tx.category.equals(selectedCategoryFilter, ignoreCase = true)
+            val matchesMonth = selectedMonthFilter == "Semua" ||
+                extractMonthYearKeyAndLabel(tx.date)?.first == selectedMonthFilter
+            val matchesAmountRange = when (selectedAmountRangeFilter) {
+                "< 1 Jt" -> tx.amount < 1_000_000L
+                "1 - 5 Jt" -> tx.amount in 1_000_000L..5_000_000L
+                "> 5 Jt" -> tx.amount > 5_000_000L
+                else -> true
+            }
             val q = searchQuery.trim().lowercase()
             val matchesQuery = q.isEmpty() ||
                 tx.title.lowercase().contains(q) ||
@@ -216,7 +289,7 @@ fun FinanceScreen(
                 tx.paymentMethod.lowercase().contains(q) ||
                 tx.relatedOrderNumber.lowercase().contains(q) ||
                 tx.notes.lowercase().contains(q)
-            matchesType && matchesAccount && matchesQuery
+            matchesType && matchesAccount && matchesCategory && matchesMonth && matchesAmountRange && matchesQuery
         }
     }
 
@@ -284,7 +357,7 @@ fun FinanceScreen(
                 },
             )
             AnimatedVisibility(visible = isScrolled) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                HorizontalDivider(color = neoDividerColor())
             }
 
             Box(modifier = Modifier.weight(1f)) {
@@ -293,8 +366,8 @@ fun FinanceScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .navigationBarsPadding(),
-                contentPadding = PaddingValues(bottom = 84.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                contentPadding = PaddingValues(bottom = 80.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Hero Card: Total Likuiditas Kartu & Kantong + Arus Kas
                 item(key = "finance_hero") {
@@ -302,13 +375,13 @@ fun FinanceScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp),
+                                .padding(horizontal = 20.dp),
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
-                                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)),
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.img_card_metallic),
@@ -319,22 +392,22 @@ fun FinanceScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                                        .padding(horizontal = 14.dp, vertical = 9.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
                                         text = "KAS ${profile.studioName.uppercase()}",
-                                        style = MaterialTheme.typography.labelMedium.copy(
+                                        style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMono,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = FontWeight.Bold,
                                         ),
-                                        color = Color(0xFF3F3F46),
+                                        color = NeoMetallicInkPrimary,
                                     )
                                     Text(
                                         text = "${cards.size} KARTU · ${pockets.size} KANTONG",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFF52525B),
+                                        color = NeoMetallicInkSecondary,
                                     )
                                 }
                             }
@@ -342,10 +415,10 @@ fun FinanceScreen(
 
                         Surface(
                             shape = RoundedCornerShape(
-                                topStart = 28.dp,
-                                topEnd = 28.dp,
-                                bottomStart = 24.dp,
-                                bottomEnd = 24.dp,
+                                topStart = 20.dp,
+                                topEnd = 20.dp,
+                                bottomStart = 18.dp,
+                                bottomEnd = 18.dp,
                             ),
                             color = MaterialTheme.colorScheme.surface,
                             border = neoCardBorder(),
@@ -353,8 +426,8 @@ fun FinanceScreen(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -368,7 +441,8 @@ fun FinanceScreen(
                                     )
                                     Surface(
                                         onClick = { showCategorySheet = true },
-                                        color = if (netBalance >= 0L) NeoEmerald else NeoRed,
+                                        color = if (netBalance >= 0L) NeoEmeraldBg else NeoRedBg,
+                                        border = BorderStroke(1.dp, if (netBalance >= 0L) NeoEmeraldBorder else NeoRedBorder),
                                         shape = CircleShape,
                                         modifier = Modifier.testTag("finance_summary_action"),
                                     ) {
@@ -380,13 +454,13 @@ fun FinanceScreen(
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
                                                 contentDescription = "Lihat ringkasan kategori",
-                                                tint = Color.White,
+                                                tint = if (netBalance >= 0L) NeoEmerald else NeoRed,
                                                 modifier = Modifier.size(13.dp),
                                             )
                                             Text(
                                                 text = "Margin $marginPercent%",
                                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                color = Color.White,
+                                                color = if (netBalance >= 0L) NeoEmeraldInk else NeoRedInk,
                                             )
                                         }
                                     }
@@ -412,43 +486,44 @@ fun FinanceScreen(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = neoSoftMutedColor(),
-                                        border = neoControlBorder(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = NeoIndigoBg,
+                                        border = BorderStroke(1.dp, NeoIndigoBorder),
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        Column(modifier = Modifier.padding(12.dp)) {
+                                        Column(modifier = Modifier.padding(10.dp)) {
                                             Text(
                                                 text = "Kartu Bank & Tunai",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = NeoIndigo,
                                             )
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
                                                 text = if (amountsHidden) "Rp •••••" else formatRp(totalCardBalance),
                                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurface,
+                                                color = NeoIndigoInk,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                         }
                                     }
                                     Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = NeoViolet,
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = NeoVioletBg,
+                                        border = BorderStroke(1.dp, NeoVioletBorder),
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        Column(modifier = Modifier.padding(12.dp)) {
+                                        Column(modifier = Modifier.padding(10.dp)) {
                                             Text(
                                                 text = "Total Kantong (${pockets.size})",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = Color.White,
+                                                color = NeoViolet,
                                             )
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
                                                 text = if (amountsHidden) "Rp •••••" else formatRp(totalPocketBalance),
                                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = Color.White,
+                                                color = NeoVioletInk,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -456,15 +531,15 @@ fun FinanceScreen(
                                     }
                                 }
 
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     LinearProgressIndicator(
                                         progress = { animatedExpenseRatio },
                                         color = NeoRed,
-                                        trackColor = neoSoftMutedColor(),
+                                        trackColor = NeoEmeraldBg,
                                         strokeCap = StrokeCap.Round,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(8.dp)
+                                            .height(6.dp)
                                             .clip(CircleShape),
                                     )
                                     Row(
@@ -543,11 +618,11 @@ fun FinanceScreen(
                 // SECTION: KARTU SAYA (BANK & TUNAI)
                 item(key = "finance_cards_section") {
                     AnimatedScrollReveal(index = 1) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp),
+                                    .padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -569,11 +644,11 @@ fun FinanceScreen(
                                     color = MaterialTheme.colorScheme.primary,
                                     shadowElevation = 2.dp,
                                     modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 36.dp)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
                                         .testTag("finance_add_card_button"),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
@@ -581,11 +656,11 @@ fun FinanceScreen(
                                             imageVector = Icons.Rounded.Add,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(16.dp),
+                                            modifier = Modifier.size(14.dp),
                                         )
                                         Text(
                                             text = "Kartu",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                             color = MaterialTheme.colorScheme.onPrimary,
                                         )
                                     }
@@ -595,7 +670,7 @@ fun FinanceScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp),
+                                    .padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 listOf("Semua", "Bank", "Tunai").forEach { cat ->
@@ -609,7 +684,7 @@ fun FinanceScreen(
                             }
 
                             if (filteredCards.isEmpty()) {
-                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                     NeoEmptyStateCard(
                                         icon = Icons.Outlined.AccountBalanceWallet,
                                         title = "Belum ada kartu",
@@ -621,8 +696,8 @@ fun FinanceScreen(
                                 }
                             } else {
                                 LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 20.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     items(filteredCards, key = { it.id }) { card ->
                                         val linkedCount = pockets.count { it.linkedCardId == card.id }
@@ -633,7 +708,7 @@ fun FinanceScreen(
                                             isSelected = selectedAccountFilter == "card:${card.id}",
                                             onClick = { detailCardId = card.id },
                                             modifier = Modifier
-                                                .width(308.dp)
+                                                .width(256.dp)
                                                 .animateItem(),
                                         )
                                     }
@@ -647,8 +722,8 @@ fun FinanceScreen(
                 item(key = "finance_pockets_section") {
                     AnimatedScrollReveal(index = 2) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -675,11 +750,11 @@ fun FinanceScreen(
                                         border = neoControlBorder(),
                                         shadowElevation = 1.dp,
                                         modifier = Modifier
-                                            .defaultMinSize(minWidth = 48.dp, minHeight = 36.dp)
+                                            .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
                                             .testTag("finance_add_pocket_button"),
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
@@ -687,11 +762,11 @@ fun FinanceScreen(
                                                 imageVector = Icons.Rounded.Add,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.size(16.dp),
+                                                modifier = Modifier.size(14.dp),
                                             )
                                             Text(
                                                 text = "Kantong",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                                 color = MaterialTheme.colorScheme.onSurface,
                                             )
                                         }
@@ -709,7 +784,7 @@ fun FinanceScreen(
                                     testTag = "empty_add_pocket_button",
                                 )
                             } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     pockets.forEach { pocket ->
                                         val linkedCardName = cards.firstOrNull { it.id == pocket.linkedCardId }?.bankName.orEmpty()
                                         StudioPocketCardItem(
@@ -738,7 +813,7 @@ fun FinanceScreen(
                 // SECTION: ANALISIS KEUANGAN
                 item(key = "finance_analytics_section") {
                     AnimatedScrollReveal(index = 3) {
-                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                             FinanceAnalyticsSection(
                                 cards = cards,
                                 pockets = pockets,
@@ -794,7 +869,7 @@ fun FinanceScreen(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 20.dp)
+                                    .padding(horizontal = 16.dp)
                                     .testTag("finance_search_input"),
                             )
                         }
@@ -810,7 +885,7 @@ fun FinanceScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 20.dp),
+                                .padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -829,7 +904,7 @@ fun FinanceScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState())
-                                    .padding(horizontal = 20.dp),
+                                    .padding(horizontal = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -864,10 +939,70 @@ fun FinanceScreen(
                             }
                         }
 
-                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                            NeoSectionHeader(
-                                title = "Riwayat Transaksi",
-                                trailingText = "${filteredTransactions.size} catatan",
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            NeoDropdownFilterChip(
+                                prefixLabel = "Kategori",
+                                selectedValue = selectedCategoryFilter,
+                                options = availableTxCategories,
+                                onSelected = { selectedCategoryFilter = it },
+                                testTag = "finance_filter_category",
+                            )
+                            if (monthOptions.size > 1) {
+                                NeoDropdownFilterChip(
+                                    prefixLabel = "Periode",
+                                    selectedValue = selectedMonthFilter,
+                                    options = monthOptions.map { it.first },
+                                    optionLabel = { key -> monthLabelByKey[key] ?: key },
+                                    onSelected = { selectedMonthFilter = it },
+                                    testTag = "finance_filter_month",
+                                )
+                            }
+                            NeoDropdownFilterChip(
+                                prefixLabel = "Nominal",
+                                selectedValue = selectedAmountRangeFilter,
+                                options = amountRangeOptions,
+                                onSelected = { selectedAmountRangeFilter = it },
+                                testTag = "finance_filter_amount",
+                            )
+                            if (hasActiveTxFilter) {
+                                NeoResetFilterChip(
+                                    onClick = resetAllTxFilters,
+                                    testTag = "finance_filter_reset",
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Riwayat Transaksi",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = "${filteredTransactions.size} dari ${transactions.size} catatan",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            NeoViewModeToggle(
+                                isTableView = isTableView,
+                                onToggle = { isTableView = it },
+                                testTagPrefix = "finance",
                             )
                         }
                     }
@@ -889,13 +1024,13 @@ fun FinanceScreen(
 
                     is UiState.Error -> {
                         item {
-                            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                 NeoGroupedCard {
                                     Text(
                                         text = transactionsState.message,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.padding(16.dp),
+                                        modifier = Modifier.padding(14.dp),
                                     )
                                 }
                             }
@@ -905,28 +1040,132 @@ fun FinanceScreen(
                     is UiState.Success -> {
                         if (filteredTransactions.isEmpty()) {
                             item {
-                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                     NeoEmptyStateCard(
                                         icon = Icons.Outlined.AccountBalanceWallet,
                                         title = if (transactions.isEmpty()) "Belum ada catatan keuangan" else "Transaksi tidak ditemukan",
                                         message = "Catat pemasukan DP/pelunasan maupun pengeluaran tim, cetak album, dan pemindahan dana antar kartu/kantong.",
-                                        actionLabel = if (transactions.isEmpty()) "Catat Transaksi Baru" else "Tampilkan Semua",
+                                        actionLabel = if (transactions.isEmpty()) "Catat Transaksi Baru" else "Reset Filter",
                                         onAction = {
                                             if (transactions.isEmpty()) {
                                                 onAddTransaction("Pemasukan", cards.firstOrNull()?.id.orEmpty(), "")
                                             } else {
-                                                selectedTypeFilter = "Semua"
-                                                selectedAccountFilter = "Semua"
-                                                searchQuery = ""
+                                                resetAllTxFilters()
                                             }
                                         },
                                         testTag = "empty_add_transaction_button",
                                     )
                                 }
                             }
+                        } else if (isTableView) {
+                            item {
+                                val cardNameById = remember(cards) { cards.associate { it.id to it.bankName } }
+                                val pocketNameById = remember(pockets) { pockets.associate { it.id to it.name } }
+                                val columns = remember(cardNameById, pocketNameById, amountsHidden) {
+                                    listOf(
+                                        NeoTableColumn<StudioTransaction>(
+                                            header = "Tanggal",
+                                            width = 104.dp,
+                                            isMono = true,
+                                            value = { it.date },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Tipe",
+                                            width = 102.dp,
+                                            isBold = true,
+                                            accentColor = { tx ->
+                                                when (tx.type) {
+                                                    "Pemasukan" -> NeoEmerald
+                                                    "Transfer" -> NeoViolet
+                                                    else -> NeoRed
+                                                }
+                                            },
+                                            value = { it.type },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Judul Transaksi",
+                                            width = 185.dp,
+                                            isBold = true,
+                                            value = { it.title },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Kategori",
+                                            width = 148.dp,
+                                            value = { it.category },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Nominal",
+                                            width = 142.dp,
+                                            alignEnd = true,
+                                            isMono = true,
+                                            isBold = true,
+                                            accentColor = { tx ->
+                                                when (tx.type) {
+                                                    "Pemasukan" -> NeoEmerald
+                                                    "Transfer" -> NeoViolet
+                                                    else -> NeoRed
+                                                }
+                                            },
+                                            value = { tx ->
+                                                val prefix = when (tx.type) {
+                                                    "Pemasukan" -> "+"
+                                                    "Transfer" -> "⇄"
+                                                    else -> "-"
+                                                }
+                                                if (amountsHidden) "$prefix •••••" else "$prefix ${formatIdr(tx.amount)}"
+                                            },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Metode",
+                                            width = 128.dp,
+                                            value = { it.paymentMethod },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Kartu / Kantong",
+                                            width = 165.dp,
+                                            value = { tx ->
+                                                val src = pocketNameById[tx.pocketId]
+                                                    ?: cardNameById[tx.cardId]
+                                                    ?: ""
+                                                val dst = pocketNameById[tx.targetPocketId]
+                                                    ?: cardNameById[tx.targetCardId]
+                                                    ?: ""
+                                                if (tx.type == "Transfer" && dst.isNotBlank()) {
+                                                    "$src → $dst"
+                                                } else {
+                                                    listOfNotNull(
+                                                        cardNameById[tx.cardId],
+                                                        pocketNameById[tx.pocketId],
+                                                    ).joinToString(" / ")
+                                                }
+                                            },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Kode Order",
+                                            width = 115.dp,
+                                            isMono = true,
+                                            value = { it.relatedOrderNumber },
+                                        ),
+                                        NeoTableColumn(
+                                            header = "Catatan",
+                                            width = 200.dp,
+                                            value = { it.notes },
+                                        ),
+                                    )
+                                }
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                    NeoDataTableCard(
+                                        items = filteredTransactions,
+                                        columns = columns,
+                                        onRowClick = { selectedDetailTx = it },
+                                        testTagPrefix = "finance",
+                                        tableTitle = "Tabel Riwayat Transaksi",
+                                    )
+                                }
+                            }
                         } else {
                             item {
-                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                     NeoGroupedCard {
                                         filteredTransactions.forEachIndexed { idx, tx ->
                                             val isIncome = tx.type == "Pemasukan"
@@ -977,8 +1216,8 @@ fun FinanceScreen(
                                             )
                                             if (idx < filteredTransactions.lastIndex) {
                                                 HorizontalDivider(
-                                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                                    color = neoDividerColor(),
                                                 )
                                             }
                                         }
@@ -988,7 +1227,7 @@ fun FinanceScreen(
                         }
 
                         item {
-                            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                 NeoFullWidthSoftButton(
                                     text = "Catat Transaksi Baru",
                                     icon = Icons.Rounded.Add,
@@ -1011,7 +1250,7 @@ fun FinanceScreen(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(end = 20.dp, bottom = 18.dp),
+                    .padding(end = 16.dp, bottom = 16.dp),
             )
             }
         }
@@ -1375,7 +1614,7 @@ fun FinanceScreen(
                     accentColor = NeoEmerald,
                 )
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                HorizontalDivider(color = neoDividerColor())
 
                 CategoryBreakdownSection(
                     title = "Pengeluaran",
@@ -1384,7 +1623,7 @@ fun FinanceScreen(
                     accentColor = NeoRed,
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
             }
         }
     }
@@ -1594,9 +1833,9 @@ fun TransactionFormScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 16.dp)
                     .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // Type Toggle Card
                 NeoGroupedCard {

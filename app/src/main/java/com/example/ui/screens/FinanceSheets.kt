@@ -71,6 +71,7 @@ import com.example.ui.theme.NeoEmerald
 import com.example.ui.theme.NeoRed
 import com.example.ui.theme.NeoViolet
 import com.example.ui.theme.neoControlBorder
+import com.example.ui.theme.neoDividerColor
 import com.example.ui.theme.neoSoftMutedColor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,7 +99,7 @@ fun CardDetailSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -254,7 +255,7 @@ fun CardDetailSheet(
                                 )
                             }
                             if (idx < minOf(4, cardTransactions.lastIndex)) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                                HorizontalDivider(color = neoDividerColor())
                             }
                         }
                     }
@@ -363,7 +364,7 @@ fun CardFormSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -525,7 +526,7 @@ fun PocketDetailSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -685,7 +686,7 @@ fun PocketDetailSheet(
                                 )
                             }
                             if (idx < minOf(4, pocketTransactions.lastIndex)) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                                HorizontalDivider(color = neoDividerColor())
                             }
                         }
                     }
@@ -801,7 +802,7 @@ fun PocketFormSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1030,7 +1031,7 @@ fun TransferFundsSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

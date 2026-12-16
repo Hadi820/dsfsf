@@ -62,8 +62,9 @@ import com.example.ui.components.NeoShowcaseCard
 import com.example.ui.components.NeoSubScreenTopBar
 import com.example.ui.components.StatusPillChip
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.NeoEmerald
+import com.example.ui.theme.neoCardBorder
+import com.example.ui.theme.neoCardShadow
 import com.example.ui.theme.neoSoftMutedColor
 import com.example.ui.viewmodel.UiState
 
@@ -80,7 +81,6 @@ fun PromosScreen(
 ) {
     BackHandler(onBack = onBack)
     val promos = (promosState as? UiState.Success)?.data.orEmpty()
-    val isDark = LocalAppDarkTheme.current
 
     Box(
         modifier = Modifier
@@ -107,8 +107,8 @@ fun PromosScreen(
                 modifier = Modifier
                     .weight(1f)
                     .navigationBarsPadding(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
 
                 when (promosState) {
@@ -160,16 +160,17 @@ fun PromosScreen(
                         } else {
                             items(promos, key = { it.id }) { promo ->
                                 Surface(
-                                    shape = RoundedCornerShape(20.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                     color = MaterialTheme.colorScheme.surface,
-                                    border = if (isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)) else null,
+                                    border = neoCardBorder(),
+                                    shadowElevation = neoCardShadow(),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("promo_card_${promo.code}"),
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -320,9 +321,9 @@ fun PromoFormScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 16.dp)
                     .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 NeoGroupedCard {
                     Column(

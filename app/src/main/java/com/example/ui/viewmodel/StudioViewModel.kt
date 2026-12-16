@@ -2,7 +2,9 @@ package com.example.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.model.OrderAdditionalFee
 import com.example.data.model.StudioAccountCard
+import com.example.data.model.StudioChatTemplate
 import com.example.data.model.StudioClient
 import com.example.data.model.StudioLead
 import com.example.data.model.StudioOrder
@@ -70,6 +72,9 @@ class StudioViewModel(
 
     val teamPaymentsState: StateFlow<UiState<List<StudioTeamPayment>>> =
         repository.observeTeamPayments().toUiState("pembayaran tim")
+
+    val chatTemplatesState: StateFlow<UiState<List<StudioChatTemplate>>> =
+        repository.observeChatTemplates().toUiState("template chat")
 
     private val _isSaving = MutableStateFlow(false)
     val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
@@ -268,6 +273,24 @@ class StudioViewModel(
                 onSuccess()
             }.onFailure { err ->
                 _feedbackMessage.value = err.localizedMessage ?: "Gagal memperbarui tim acara."
+            }
+        }
+    }
+
+    fun updateOrderAdditionalFees(
+        orderId: String,
+        additionalFees: List<OrderAdditionalFee>,
+        onSuccess: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            _isSaving.value = true
+            val result = repository.updateOrderAdditionalFees(orderId, additionalFees)
+            _isSaving.value = false
+            result.onSuccess {
+                _feedbackMessage.value = "Biaya tambahan / package berhasil diperbarui."
+                onSuccess()
+            }.onFailure { err ->
+                _feedbackMessage.value = err.localizedMessage ?: "Gagal memperbarui biaya tambahan."
             }
         }
     }
@@ -545,6 +568,57 @@ class StudioViewModel(
                 onSuccess()
             }.onFailure { err ->
                 _feedbackMessage.value = err.localizedMessage ?: "Gagal menghapus pembayaran tim."
+            }
+        }
+    }
+
+    fun submitPublicInquiry(lead: StudioLead, onSuccess: (StudioLead) -> Unit = {}) {
+        viewModelScope.launch {
+            _isSaving.value = true
+            val normalizedLead = lead.copy(
+                id = "",
+                stage = "Baru",
+            )
+            val result = repository.saveLead(normalizedLead)
+            _isSaving.value = false
+            result.onSuccess { newId ->
+                val saved = normalizedLead.copy(id = newId)
+                _feedbackMessage.value = "Inquiry dari ${saved.name} berhasil masuk ke Leads!"
+                onSuccess(saved)
+            }.onFailure { err ->
+                _feedbackMessage.value = err.localizedMessage ?: "Gagal mengirim inquiry."
+            }
+        }
+    }
+
+    fun saveChatTemplate(template: StudioChatTemplate, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            _isSaving.value = true
+            val result = repository.saveChatTemplate(template)
+            _isSaving.value = false
+            result.onSuccess {
+                _feedbackMessage.value = if (template.id.isBlank()) {
+                    "Template chat \"${template.title}\" ditambahkan."
+                } else {
+                    "Template chat \"${template.title}\" diperbarui."
+                }
+                onSuccess()
+            }.onFailure { err ->
+                _feedbackMessage.value = err.localizedMessage ?: "Gagal menyimpan template chat."
+            }
+        }
+    }
+
+    fun deleteChatTemplate(templateId: String, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            _isSaving.value = true
+            val result = repository.deleteChatTemplate(templateId)
+            _isSaving.value = false
+            result.onSuccess {
+                _feedbackMessage.value = "Template chat dihapus."
+                onSuccess()
+            }.onFailure { err ->
+                _feedbackMessage.value = err.localizedMessage ?: "Gagal menghapus template chat."
             }
         }
     }

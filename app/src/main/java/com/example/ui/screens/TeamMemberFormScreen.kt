@@ -62,6 +62,9 @@ import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoGroupedCard
 import com.example.ui.components.NeoSectionHeader
 import com.example.ui.components.NeoSubScreenTopBar
+import com.example.ui.theme.NeoIndigo
+import com.example.ui.theme.NeoIndigoBg
+import com.example.ui.theme.NeoIndigoBorder
 import com.example.ui.theme.NeoViolet
 import com.example.ui.theme.neoSoftMutedColor
 
@@ -362,13 +365,14 @@ private fun TeamProfilePhotoPickerField(
                         modifier = Modifier
                             .size(56.dp)
                             .clip(CircleShape)
-                            .background(NeoViolet),
+                            .background(NeoIndigoBg)
+                            .border(1.dp, NeoIndigoBorder, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
                             contentDescription = "Belum ada foto profil",
-                            tint = Color.White,
+                            tint = NeoIndigo,
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -379,7 +383,7 @@ private fun TeamProfilePhotoPickerField(
                         Icon(
                             imageVector = Icons.Outlined.CloudUpload,
                             contentDescription = null,
-                            tint = NeoViolet,
+                            tint = NeoIndigo,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))

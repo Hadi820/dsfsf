@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +70,9 @@ import com.example.ui.theme.NeoBlue
 import com.example.ui.theme.NeoBlueBg
 import com.example.ui.theme.NeoEmerald
 import com.example.ui.theme.NeoEmeraldBg
+import com.example.ui.theme.NeoIndigo
+import com.example.ui.theme.NeoIndigoBg
+import com.example.ui.theme.NeoIndigoBorder
 import com.example.ui.theme.NeoRed
 import com.example.ui.theme.NeoRedBg
 import com.example.ui.theme.NeoViolet
@@ -76,6 +80,7 @@ import com.example.ui.theme.NeoVioletBg
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
 import com.example.ui.theme.neoControlBorder
+import com.example.ui.theme.neoDividerColor
 import com.example.ui.theme.neoSemanticBg
 import com.example.ui.theme.neoSoftButtonColor
 import com.example.ui.theme.neoSoftMutedColor
@@ -136,15 +141,16 @@ fun FinanceAnalyticsSection(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(32.dp)
                         .clip(RoundedCornerShape(9.dp))
-                        .background(NeoViolet),
+                        .background(NeoIndigoBg)
+                        .border(1.dp, NeoIndigoBorder, RoundedCornerShape(9.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Analytics,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = NeoIndigo,
                         modifier = Modifier.size(17.dp),
                     )
                 }
@@ -193,12 +199,12 @@ fun FinanceAnalyticsSection(
 
         NeoGroupedCard {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Segmented tab switcher with crisp border in Light Mode
+                // Segmented tab switcher with crisp border in Light & Dark modes
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = neoSoftMutedColor(),
                     border = neoControlBorder(),
                     modifier = Modifier.fillMaxWidth(),
@@ -206,8 +212,8 @@ fun FinanceAnalyticsSection(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         tabs.forEachIndexed { idx, label ->
                             val selected = selectedTab == idx
@@ -217,17 +223,17 @@ fun FinanceAnalyticsSection(
                                 label = "analytics_tab_bg",
                             )
                             val fg by animateColorAsState(
-                                targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 animationSpec = tween(180),
                                 label = "analytics_tab_fg",
                             )
                             Surface(
                                 onClick = { selectedTab = idx },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 color = bg,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 38.dp)
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 34.dp)
                                     .testTag("finance_analytics_tab_$idx"),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -334,18 +340,18 @@ private fun CashflowDonutTab(
     val bankTotal = remember(cards) { cards.filter { it.category.equals("Bank", true) }.sumOf { it.balance } }
     val cashTotal = remember(cards) { cards.filter { it.category.equals("Tunai", true) }.sumOf { it.balance } }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
-                modifier = Modifier.size(116.dp),
+                modifier = Modifier.size(96.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Canvas(modifier = Modifier.size(106.dp)) {
-                    val strokeWidth = 13.dp.toPx()
+                Canvas(modifier = Modifier.size(88.dp)) {
+                    val strokeWidth = 10.dp.toPx()
                     val diameter = size.minDimension - strokeWidth
                     val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
                     val arcSize = Size(diameter, diameter)
@@ -587,7 +593,7 @@ private fun LiquidityDistributionTab(
             DistributionPill("Tunai", cashTotal, grandTotal, NeoEmerald, amountsHidden)
         }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+        HorizontalDivider(color = neoDividerColor())
 
         // Account share list
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -893,15 +899,16 @@ fun DashboardAnalyticsCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(28.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(NeoViolet),
+                        .background(NeoIndigoBg)
+                        .border(1.dp, NeoIndigoBorder, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.AutoGraph,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = NeoIndigo,
                         modifier = Modifier.size(15.dp),
                     )
                 }
@@ -921,34 +928,34 @@ fun DashboardAnalyticsCard(
                 Text(
                     text = "Analisis Lengkap",
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = NeoViolet,
+                    color = NeoIndigo,
                 )
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = "Buka Analisis Keuangan",
-                    tint = NeoViolet,
-                    modifier = Modifier.size(16.dp),
+                    tint = NeoIndigo,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
 
         NeoGroupedCard {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // Collection Ring Gauge
                     Box(
-                        modifier = Modifier.size(92.dp),
+                        modifier = Modifier.size(80.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Canvas(modifier = Modifier.size(84.dp)) {
-                            val strokeW = 10.dp.toPx()
+                        Canvas(modifier = Modifier.size(72.dp)) {
+                            val strokeW = 8.dp.toPx()
                             val diameter = size.minDimension - strokeW
                             val topLeft = Offset(strokeW / 2f, strokeW / 2f)
                             val arcSize = Size(diameter, diameter)
@@ -974,12 +981,12 @@ fun DashboardAnalyticsCard(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = "$collectionPct%",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = "Tertagih",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -988,7 +995,7 @@ fun DashboardAnalyticsCard(
                     // 3 Key Health Chips
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         AnalyticsLegendMetricRow(
                             dotColor = NeoEmerald,
@@ -1017,7 +1024,7 @@ fun DashboardAnalyticsCard(
                     onOpenFinance = onOpenFinance,
                 )
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                HorizontalDivider(color = neoDividerColor())
 
                 // Status Pesanan Breakdown Chips (clickable shortcuts)
                 Row(
@@ -1076,14 +1083,14 @@ private fun DashboardMiniStatChip(
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         color = bg,
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .then(scaleModifier),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(

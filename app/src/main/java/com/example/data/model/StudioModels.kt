@@ -160,6 +160,20 @@ data class StudioProfile(
     val defaultDpPercent: Int = 50,
     val termsAndConditions: String = "Terima kasih telah mempercayai layanan kami. Kepuasan Anda adalah prioritas kami.",
     val darkModeOverride: Boolean? = null,
+    val publicFormBrand: String = "VENAPICTURES",
+    val publicFormSlug: String = "venapictures",
+    val publicPortalBaseUrl: String = "https://kalastudio.id",
+)
+
+data class StudioChatTemplate(
+    val id: String = "",
+    val title: String = "",
+    val category: String = "Katalog Paket",
+    val body: String = "",
+    val includePackageLink: Boolean = true,
+    val includeInquiryLink: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
 )
 
 data class InvoiceLineItem(
@@ -270,7 +284,8 @@ object StudioCatalogConstants {
     )
     val badgeLabels = listOf("Paling diminati", "Best Seller", "Eksklusif", "Custom", "Hemat", "Baru")
     val leadStages = listOf("Baru", "Dihubungi", "Survey / Meet", "Penawaran", "Deal", "Batal")
-    val leadSources = listOf("Instagram", "WhatsApp", "TikTok", "Referral", "Wedding Expo", "Website")
+    val leadSources = listOf("Website", "Instagram", "WhatsApp", "TikTok", "Referral", "Wedding Expo")
+    val chatTemplateCategories = listOf("Semua", "Katalog Paket", "Follow-Up", "Promo", "Form Inquiry")
     val transactionTypes = listOf("Pemasukan", "Pengeluaran")
     val allTransactionFilterTypes = listOf("Semua", "Pemasukan", "Pengeluaran", "Transfer")
     val cardCategories = listOf("Bank", "Tunai")
@@ -349,6 +364,61 @@ fun formatIndonesianDate(dateString: String?): String {
         }
     }
     return dateString
+}
+
+data class StudioParsedDate(
+    val year: Int,
+    val month0: Int,
+    val day: Int,
+) {
+    val monthYearKey: String
+        get() = String.format(Locale.US, "%04d-%02d", year, month0 + 1)
+
+    fun monthYearLabel(): String {
+        val cal = java.util.Calendar.getInstance().apply {
+            set(year, month0, day.coerceIn(1, 28))
+        }
+        val localeId = Locale.forLanguageTag("id-ID")
+        return SimpleDateFormat("MMM yyyy", localeId).format(cal.time)
+            .replaceFirstChar { it.uppercase() }
+    }
+}
+
+fun parseStudioDateParts(rawDate: String?): StudioParsedDate? {
+    val trimmed = rawDate?.trim().orEmpty()
+    if (trimmed.isEmpty()) return null
+    val idLocale = Locale.forLanguageTag("id-ID")
+    val candidates = listOf(
+        "MM/dd/yyyy" to Locale.US,
+        "dd/MM/yyyy" to Locale.US,
+        "yyyy-MM-dd" to Locale.US,
+        "dd-MM-yyyy" to Locale.US,
+        "d MMMM yyyy" to idLocale,
+        "d MMM yyyy" to idLocale,
+        "d MMMM yyyy" to Locale.US,
+        "d MMM yyyy" to Locale.US,
+    )
+    for ((pattern, locale) in candidates) {
+        try {
+            val fmt = SimpleDateFormat(pattern, locale).apply { isLenient = false }
+            val parsed = fmt.parse(trimmed)
+            if (parsed != null) {
+                val cal = java.util.Calendar.getInstance().apply { time = parsed }
+                return StudioParsedDate(
+                    year = cal.get(java.util.Calendar.YEAR),
+                    month0 = cal.get(java.util.Calendar.MONTH),
+                    day = cal.get(java.util.Calendar.DAY_OF_MONTH),
+                )
+            }
+        } catch (_: Exception) {
+        }
+    }
+    return null
+}
+
+fun extractMonthYearKeyAndLabel(rawDate: String?): Pair<String, String>? {
+    val parts = parseStudioDateParts(rawDate) ?: return null
+    return parts.monthYearKey to parts.monthYearLabel()
 }
 
 fun buildInvoiceNumber(order: StudioOrder): String {
@@ -510,3 +580,69 @@ fun formatRp(amount: Long): String {
     val formatter = NumberFormat.getInstance(Locale.forLanguageTag("id-ID"))
     return "Rp ${formatter.format(amount)}"
 }
+
+fun normalizeWhatsappNumber(rawPhone: String): String {
+    val digits = rawPhone.filter { it.isDigit() }
+    if (digits.isBlank()) return ""
+    return when {
+        digits.startsWith("62") -> digits
+        digits.startsWith("0") -> "62${digits.drop(1)}"
+        else -> "62$digits"
+    }
+}
+
+fun sanitizeSlug(raw: String, fallback: String = "venapictures"): String {
+    val cleaned = raw.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+    return cleaned.ifBlank { fallback }
+}
+
+fun buildPublicInquiryLink(profile: StudioProfile): String {
+    val base = profile.publicPortalBaseUrl.trim().trimEnd('/').ifBlank { "https://kalastudio.id" }
+    val slug = sanitizeSlug(profile.publicFormSlug.ifBlank { profile.publicFormBrand })
+    return "$base/inquiry/$slug"
+}
+
+fun buildPublicPackagesLink(profile: StudioProfile, selectedPackage: StudioPackage? = null): String {
+    val base = profile.publicPortalBaseUrl.trim().trimEnd('/').ifBlank { "https://kalastudio.id" }
+    val slug = sanitizeSlug(profile.publicFormSlug.ifBlank { profile.publicFormBrand })
+    val baseUrl = "$base/paket/$slug"
+    return if (selectedPackage != null && selectedPackage.id.isNotBlank()) {
+        val pkgSlug = sanitizeSlug(selectedPackage.name, selectedPackage.id)
+        "$baseUrl?paket=$pkgSlug"
+    } else {
+        baseUrl
+    }
+}
+
+fun renderChatTemplate(
+    template: StudioChatTemplate,
+    profile: StudioProfile,
+    selectedPackage: StudioPackage? = null,
+    selectedLead: StudioLead? = null,
+    selectedPromo: StudioPromo? = null,
+): String {
+    val brand = profile.publicFormBrand.ifBlank { profile.studioName }.uppercase()
+    val studio = profile.studioName.ifBlank { brand }
+    val clientName = selectedLead?.name?.takeIf { it.isNotBlank() } ?: "Kak"
+    val packageName = selectedPackage?.name?.takeIf { it.isNotBlank() } ?: "Katalog Paket Wedding & Photo $brand"
+    val packagePrice = selectedPackage?.let { formatRp(it.effectiveStartingPrice()) } ?: "mulai Rp 2,5 jutaan"
+    val packageDuration = selectedPackage?.duration?.takeIf { it.isNotBlank() } ?: "sesuai paket"
+    val promoCode = selectedPromo?.code?.takeIf { it.isNotBlank() } ?: "EARLYBIRD"
+    val promoDiscount = selectedPromo?.let { formatRp(it.discountAmount) } ?: "Rp 500.000"
+    val packageLink = buildPublicPackagesLink(profile, selectedPackage)
+    val inquiryLink = buildPublicInquiryLink(profile)
+
+    return template.body
+        .replace("{nama_klien}", clientName)
+        .replace("{nama_studio}", studio)
+        .replace("{brand}", brand)
+        .replace("{nama_paket}", packageName)
+        .replace("{harga_paket}", packagePrice)
+        .replace("{durasi_paket}", packageDuration)
+        .replace("{kode_promo}", promoCode)
+        .replace("{diskon_promo}", promoDiscount)
+        .replace("{link_paket}", packageLink)
+        .replace("{link_form}", inquiryLink)
+        .replace("{whatsapp_studio}", profile.phone)
+}
+

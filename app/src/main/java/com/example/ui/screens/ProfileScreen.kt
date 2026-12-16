@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,14 +26,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Business
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Person
@@ -80,12 +83,22 @@ import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.NeoAmber
 import com.example.ui.theme.NeoBlue
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoObsidian
+import com.example.ui.theme.NeoEmeraldBg
+import com.example.ui.theme.NeoEmeraldBorder
+import com.example.ui.theme.NeoEmeraldInk
+import com.example.ui.theme.NeoIndigo
+import com.example.ui.theme.NeoIndigoBg
+import com.example.ui.theme.NeoIndigoBorder
+import com.example.ui.theme.NeoMetallicInkPrimary
+import com.example.ui.theme.NeoMetallicInkSecondary
 import com.example.ui.theme.NeoViolet
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
 import com.example.ui.theme.neoControlBorder
+import com.example.ui.theme.neoDividerColor
+import com.example.ui.theme.neoSoftBorderColorFor
 import com.example.ui.theme.neoSoftMutedColor
+import com.example.ui.theme.neoSoftTintFor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +116,8 @@ fun ProfileScreen(
     onOpenPromos: () -> Unit,
     onOpenFinance: () -> Unit,
     onOpenTeam: () -> Unit = {},
+    onOpenPublicForm: () -> Unit = {},
+    onOpenShareTemplates: () -> Unit = {},
     onResetMockData: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -119,12 +134,6 @@ fun ProfileScreen(
             .take(2)
             .joinToString("") { it.first().uppercase() }
             .ifBlank { "KS" }
-    }
-
-    val themeLabel = when (profile.darkModeOverride) {
-        null -> "Ikuti Sistem"
-        false -> "Mode Terang"
-        true -> "Mode Gelap"
     }
 
     Box(
@@ -158,13 +167,13 @@ fun ProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = 16.dp),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
-                            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)),
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_card_metallic),
@@ -175,7 +184,7 @@ fun ProfileScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -185,12 +194,12 @@ fun ProfileScreen(
                                     fontFamily = JetBrainsMono,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
-                                color = Color(0xFF3F3F46),
+                                color = NeoMetallicInkPrimary,
                             )
                             Text(
                                 text = profile.city.uppercase(),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF52525B),
+                                color = NeoMetallicInkSecondary,
                             )
                         }
                     }
@@ -198,15 +207,15 @@ fun ProfileScreen(
 
                 // Seamless White Identity Sheet
                 Surface(
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = neoCardBorder(),
                     shadowElevation = neoCardShadow(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -214,15 +223,16 @@ fun ProfileScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(58.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
-                                    .background(NeoObsidian),
+                                    .background(NeoIndigoBg)
+                                    .border(1.dp, NeoIndigoBorder, CircleShape),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = initials,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = NeoIndigo,
                                 )
                             }
                             Spacer(modifier = Modifier.width(14.dp))
@@ -243,13 +253,14 @@ fun ProfileScreen(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Surface(
-                                    color = NeoEmerald,
+                                    color = NeoEmeraldBg,
+                                    border = BorderStroke(1.dp, NeoEmeraldBorder),
                                     shape = CircleShape,
                                 ) {
                                     Text(
                                         text = "Mode Data Mock Lokal",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = Color.White,
+                                        color = NeoEmeraldInk,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                     )
                                 }
@@ -258,7 +269,7 @@ fun ProfileScreen(
 
                         // 4-Stat Studio Summary Strip
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = neoSoftMutedColor(),
                             border = neoControlBorder(),
                             modifier = Modifier.fillMaxWidth(),
@@ -266,7 +277,7 @@ fun ProfileScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                                    .padding(horizontal = 10.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 ProfileStatCell("Pesanan", "$ordersCount", Modifier.weight(1f))
@@ -305,11 +316,11 @@ fun ProfileScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     NeoSectionHeader(title = "Informasi Bisnis Studio")
                     NeoGroupedCard {
@@ -356,42 +367,28 @@ fun ProfileScreen(
                             onClick = { showEditBankSheet = true },
                         )
                         ProfileDivider()
-                        ProfileSettingRow(
-                            icon = Icons.Outlined.DarkMode,
-                            iconBg = NeoViolet,
-                            title = "Tema Tampilan",
-                            subtitle = "$themeLabel (Ketuk untuk mengganti)",
-                            onClick = {
-                                val nextMode = when (profile.darkModeOverride) {
-                                    null -> false
-                                    false -> true
-                                    true -> null
-                                }
-                                onSaveProfile(profile.copy(darkModeOverride = nextMode))
-                            },
-                        )
-                        ProfileDivider()
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(NeoObsidian),
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .background(NeoIndigoBg)
+                                    .border(1.dp, NeoIndigoBorder, RoundedCornerShape(9.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.VisibilityOff,
                                     contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp),
+                                    tint = NeoIndigo,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
-                            Spacer(modifier = Modifier.width(14.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Sembunyikan Nominal",
@@ -417,6 +414,22 @@ fun ProfileScreen(
 
                     NeoSectionHeader(title = "Manajemen & Data Lokal")
                     NeoGroupedCard {
+                        ProfileSettingRow(
+                            icon = Icons.Outlined.Link,
+                            iconBg = NeoIndigo,
+                            title = "Halaman Form Inquiry Publik",
+                            subtitle = "Buka & bagikan link form INQUIRY (${profile.publicFormBrand})",
+                            onClick = onOpenPublicForm,
+                        )
+                        ProfileDivider()
+                        ProfileSettingRow(
+                            icon = Icons.AutoMirrored.Rounded.Chat,
+                            iconBg = NeoViolet,
+                            title = "Chat Template & Link Paket Publik",
+                            subtitle = "Template WhatsApp siap kirim beserta link katalog paket",
+                            onClick = onOpenShareTemplates,
+                        )
+                        ProfileDivider()
                         ProfileSettingRow(
                             icon = Icons.Outlined.Groups,
                             iconBg = NeoBlue,
@@ -460,6 +473,8 @@ fun ProfileScreen(
         var studioName by remember(profile) { mutableStateOf(profile.studioName) }
         var ownerName by remember(profile) { mutableStateOf(profile.ownerName) }
         var tagline by remember(profile) { mutableStateOf(profile.tagline) }
+        var publicFormBrand by remember(profile) { mutableStateOf(profile.publicFormBrand) }
+        var publicFormSlug by remember(profile) { mutableStateOf(profile.publicFormSlug) }
         var email by remember(profile) { mutableStateOf(profile.email) }
         var phone by remember(profile) { mutableStateOf(profile.phone) }
         var instagram by remember(profile) { mutableStateOf(profile.instagram) }
@@ -533,6 +548,20 @@ fun ProfileScreen(
                     testTag = "profile_address_input",
                 )
                 NeoFormTextField(
+                    label = "Brand Header Form Publik",
+                    value = publicFormBrand,
+                    onValueChange = { publicFormBrand = it },
+                    placeholder = "VENAPICTURES",
+                    testTag = "profile_public_brand_input",
+                )
+                NeoFormTextField(
+                    label = "Slug Link Form & Paket Publik",
+                    value = publicFormSlug,
+                    onValueChange = { publicFormSlug = it.lowercase().replace(" ", "-") },
+                    placeholder = "venapictures",
+                    testTag = "profile_public_slug_input",
+                )
+                NeoFormTextField(
                     label = "Catatan / Syarat Invoice",
                     value = termsAndConditions,
                     onValueChange = { termsAndConditions = it },
@@ -548,6 +577,8 @@ fun ProfileScreen(
                                 studioName = studioName,
                                 ownerName = ownerName,
                                 tagline = tagline,
+                                publicFormBrand = publicFormBrand.ifBlank { studioName },
+                                publicFormSlug = publicFormSlug.ifBlank { "venapictures" },
                                 email = email,
                                 phone = phone,
                                 instagram = instagram,
@@ -710,24 +741,25 @@ private fun ProfileSettingRow(
             .fillMaxWidth()
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(iconBg),
+                .size(34.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(neoSoftTintFor(iconBg))
+                .border(1.dp, neoSoftBorderColorFor(iconBg), RoundedCornerShape(9.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp),
+                tint = iconBg,
+                modifier = Modifier.size(18.dp),
             )
         }
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -760,7 +792,7 @@ private fun ProfileSettingRow(
 @Composable
 private fun ProfileDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+        modifier = Modifier.padding(horizontal = 14.dp),
+        color = neoDividerColor(),
     )
 }

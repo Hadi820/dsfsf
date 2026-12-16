@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.data.model.OrderAdditionalFee
 import com.example.data.model.StudioOrder
 import com.example.data.model.StudioTeamPayment
 import com.example.data.model.StudioTransaction
@@ -262,5 +263,63 @@ class StudioFinanceIntegrationTest {
         assertEquals(4, byCategory.size)
         assertEquals("Pelunasan", byCategory[0].fullLabel)
         assertEquals(9_000_000L, byCategory[0].income)
+    }
+
+    @Test
+    fun updateOrderAdditionalFeesRecalculatesTotalsAndPreservesOrderDetails() = runTest {
+        val repo = StudioRepository()
+        val before = repo.observeOrders().first().first { it.id == "ord_nadia" }
+
+        val updatedFees = listOf(
+            OrderAdditionalFee(
+                id = "fee_drone",
+                name = "Drone Aerial",
+                amount = 1_500_000L,
+                sourceType = "Manual",
+            ),
+            OrderAdditionalFee(
+                id = "fee_bonus",
+                name = "Bonus Cetak Frame",
+                amount = 0L,
+                sourceType = "Package",
+            ),
+        )
+
+        val result = repo.updateOrderAdditionalFees("ord_nadia", updatedFees)
+        assertTrue(result.isSuccess)
+
+        val after = repo.observeOrders().first().first { it.id == "ord_nadia" }
+        assertEquals(before.brideName, after.brideName)
+        assertEquals(before.status, after.status)
+        assertEquals(before.subtotal, after.subtotal)
+        assertEquals(before.promoDiscount, after.promoDiscount)
+        assertEquals(before.settlementReceived, after.settlementReceived)
+
+        assertEquals(2, after.additionalFees.size)
+        assertEquals(1_500_000L, after.additionalFeeTotal)
+        val expectedBeforePromo = before.subtotal + 1_500_000L
+        val expectedAfterPromo = (expectedBeforePromo - before.promoDiscount).coerceAtLeast(0L)
+        val expectedRemaining = (expectedAfterPromo - before.settlementReceived).coerceAtLeast(0L)
+        assertEquals(expectedBeforePromo, after.totalBeforePromo)
+        assertEquals(expectedAfterPromo, after.totalAfterPromo)
+        assertEquals(expectedAfterPromo / 2L, after.dp50Percent)
+        assertEquals(expectedRemaining, after.remainingBalance)
+    }
+
+    @Test
+    fun extractMonthYearKeyAndLabelParsesMultipleDateFormats() {
+        val usDate = com.example.data.model.extractMonthYearKeyAndLabel("12/15/2026")
+        assertTrue(usDate != null)
+        assertEquals("2026-12", usDate!!.first)
+
+        val isoDate = com.example.data.model.extractMonthYearKeyAndLabel("2027-01-05")
+        assertTrue(isoDate != null)
+        assertEquals("2027-01", isoDate!!.first)
+
+        val idParts = com.example.data.model.parseStudioDateParts("14 Februari 2027")
+        assertTrue(idParts != null)
+        assertEquals(2027, idParts!!.year)
+        assertEquals(1, idParts.month0) // February = 1
+        assertEquals(14, idParts.day)
     }
 }

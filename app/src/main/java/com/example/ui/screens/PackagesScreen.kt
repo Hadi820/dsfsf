@@ -4,10 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,14 +33,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -74,7 +78,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,8 +88,13 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.PackagePriceOption
 import com.example.data.model.StudioCatalogConstants
 import com.example.data.model.StudioPackage
+import com.example.data.model.StudioProfile
+import com.example.data.model.buildPublicPackagesLink
 import com.example.data.model.formatIdr
+import com.example.data.model.formatRp
+import com.example.ui.components.NeoDataTableCard
 import com.example.ui.components.NeoDropdownField
+import com.example.ui.components.NeoDropdownFilterChip
 import com.example.ui.components.NeoEmptyStateCard
 import com.example.ui.components.NeoFilterChip
 import com.example.ui.components.NeoFormTextField
@@ -91,32 +102,41 @@ import com.example.ui.components.NeoFullWidthSoftButton
 import com.example.ui.components.NeoGroupedCard
 import com.example.ui.components.NeoPhotoPickerField
 import com.example.ui.components.NeoQuickAction
+import com.example.ui.components.NeoResetFilterChip
 import com.example.ui.components.NeoSectionHeader
 import com.example.ui.components.NeoSubScreenTopBar
+import com.example.ui.components.NeoTableColumn
 import com.example.ui.components.NeoThreeActionRow
 import com.example.ui.components.NeoTopGreetingHeader
+import com.example.ui.components.NeoViewModeToggle
 import com.example.ui.components.PackageCoverImage
 import com.example.ui.components.rememberPressScaleModifier
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.NeoBlue
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoObsidian
+import com.example.ui.theme.NeoIndigo
+import com.example.ui.theme.NeoMetallicInkPrimary
+import com.example.ui.theme.NeoMetallicInkSecondary
 import com.example.ui.theme.NeoRed
 import com.example.ui.theme.NeoSealAmber
 import com.example.ui.theme.NeoSealCoral
 import com.example.ui.theme.NeoViolet
+import com.example.ui.theme.NeoVioletBg
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
 import com.example.ui.theme.neoControlBorder
+import com.example.ui.theme.neoDividerColor
+import com.example.ui.theme.neoSoftBorderColorFor
 import com.example.ui.theme.neoSoftButtonColor
 import com.example.ui.theme.neoSoftMutedColor
+import com.example.ui.theme.neoSoftTintFor
 import com.example.ui.viewmodel.UiState
 import java.util.UUID
 
 @Composable
 fun PackagesCatalogScreen(
     packagesState: UiState<List<StudioPackage>>,
+    profile: StudioProfile = StudioProfile(),
     amountsHidden: Boolean,
     onToggleAmountsHidden: () -> Unit,
     onProfileClick: () -> Unit,
@@ -126,28 +146,64 @@ fun PackagesCatalogScreen(
     onEditPackage: (StudioPackage) -> Unit,
     onCheckoutPackage: (StudioPackage) -> Unit,
     onDeletePackage: (StudioPackage) -> Unit,
+    onOpenShareTemplates: (StudioPackage?) -> Unit = {},
+    onOpenPublicCatalog: () -> Unit = {},
+    onFeedback: (String) -> Unit = {},
 ) {
+    val clipboard = LocalClipboardManager.current
+    val publicCatalogUrl = remember(profile) { buildPublicPackagesLink(profile) }
     val packages = (packagesState as? UiState.Success)?.data.orEmpty()
     var packageToDelete by remember { mutableStateOf<StudioPackage?>(null) }
     var showSearchBar by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Semua") }
+    var selectedTypeFilter by remember { mutableStateOf("Semua") } // "Semua", "Paket Standar", "Paket Custom", "Stok Tersedia"
+    var selectedSortOption by remember { mutableStateOf("Default") } // "Default", "Termurah", "Termahal", "Stok Terbanyak"
+    var isTableView by remember { mutableStateOf(false) }
 
     val availableCategories = remember(packages) {
         val defaults = listOf("Paket 2026", "Paket 2027", "Paket Intimate")
         val dynamic = packages.map { it.category.trim() }.filter { it.isNotBlank() }
         listOf("Semua") + (defaults + dynamic).distinct()
     }
+    val typeFilterOptions = remember { listOf("Semua", "Paket Standar", "Paket Custom", "Stok Tersedia") }
+    val sortOptions = remember { listOf("Default", "Termurah", "Termahal", "Stok Terbanyak") }
 
-    val filteredPackages = remember(packages, selectedCategory, searchQuery) {
+    val hasActiveFilter = selectedCategory != "Semua" ||
+        selectedTypeFilter != "Semua" ||
+        selectedSortOption != "Default" ||
+        searchQuery.isNotBlank()
+
+    val resetAllFilters = {
+        selectedCategory = "Semua"
+        selectedTypeFilter = "Semua"
+        selectedSortOption = "Default"
+        searchQuery = ""
+    }
+
+    val filteredPackages = remember(packages, selectedCategory, selectedTypeFilter, selectedSortOption, searchQuery) {
         val q = searchQuery.trim().lowercase()
-        packages.filter { pkg ->
+        val matched = packages.filter { pkg ->
             val matchesCategory = selectedCategory == "Semua" || pkg.category.equals(selectedCategory, ignoreCase = true)
+            val matchesType = when (selectedTypeFilter) {
+                "Paket Standar" -> !pkg.isCustom
+                "Paket Custom" -> pkg.isCustom
+                "Stok Tersedia" -> pkg.stock > 0L
+                else -> true
+            }
             val matchesQuery = q.isEmpty() ||
                 pkg.name.lowercase().contains(q) ||
                 pkg.category.lowercase().contains(q) ||
-                pkg.tagline.lowercase().contains(q)
-            matchesCategory && matchesQuery
+                pkg.tagline.lowercase().contains(q) ||
+                pkg.badgeLabel.lowercase().contains(q) ||
+                pkg.description.lowercase().contains(q)
+            matchesCategory && matchesType && matchesQuery
+        }
+        when (selectedSortOption) {
+            "Termurah" -> matched.sortedBy { it.effectiveStartingPrice() }
+            "Termahal" -> matched.sortedByDescending { it.effectiveStartingPrice() }
+            "Stok Terbanyak" -> matched.sortedByDescending { it.stock }
+            else -> matched
         }
     }
 
@@ -157,8 +213,8 @@ fun PackagesCatalogScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             NeoTopGreetingHeader(
@@ -248,22 +304,142 @@ fun PackagesCatalogScreen(
 
             is UiState.Success -> {
                 item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = neoControlBorder(),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        availableCategories.forEach { cat ->
-                            val count = if (cat == "Semua") packages.size else packages.count { it.category.equals(cat, ignoreCase = true) }
-                            val label = if (cat == "Semua") "Semua (${packages.size})" else "$cat ($count)"
-                            NeoFilterChip(
-                                label = label,
-                                selected = selectedCategory == cat,
-                                onClick = { selectedCategory = cat },
-                                testTag = "packages_category_chip_${cat.lowercase().replace(" ", "_")}",
+                        Row(
+                            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Link,
+                                contentDescription = null,
+                                tint = NeoViolet,
+                                modifier = Modifier.size(16.dp),
                             )
+                            Text(
+                                text = publicCatalogUrl.removePrefix("https://"),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = JetBrainsMono,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(publicCatalogUrl))
+                                    onFeedback("Link katalog paket disalin.")
+                                },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("packages_copy_public_link"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = "Salin link paket",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
+                            IconButton(
+                                onClick = onOpenPublicCatalog,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("packages_open_public_catalog"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Visibility,
+                                    contentDescription = "Lihat halaman publik",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
+                            Surface(
+                                onClick = { onOpenShareTemplates(null) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = NeoVioletBg,
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 36.dp)
+                                    .testTag("packages_open_chat_templates"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.Chat,
+                                        contentDescription = "Chat Template Share",
+                                        tint = NeoViolet,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Text(
+                                        text = "Chat",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = NeoViolet,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            availableCategories.forEach { cat ->
+                                val count = if (cat == "Semua") packages.size else packages.count { it.category.equals(cat, ignoreCase = true) }
+                                val label = if (cat == "Semua") "Semua (${packages.size})" else "$cat ($count)"
+                                NeoFilterChip(
+                                    label = label,
+                                    selected = selectedCategory == cat,
+                                    onClick = { selectedCategory = cat },
+                                    testTag = "packages_category_chip_${cat.lowercase().replace(" ", "_")}",
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            NeoDropdownFilterChip(
+                                prefixLabel = "Tipe",
+                                selectedValue = selectedTypeFilter,
+                                options = typeFilterOptions,
+                                onSelected = { selectedTypeFilter = it },
+                                testTag = "packages_filter_type",
+                            )
+                            NeoDropdownFilterChip(
+                                prefixLabel = "Urutkan",
+                                selectedValue = selectedSortOption,
+                                options = sortOptions,
+                                defaultValue = "Default",
+                                onSelected = { selectedSortOption = it },
+                                testTag = "packages_filter_sort",
+                            )
+                            if (hasActiveFilter) {
+                                NeoResetFilterChip(
+                                    onClick = resetAllFilters,
+                                    testTag = "packages_filter_reset",
+                                )
+                            }
                         }
                     }
                 }
@@ -274,27 +450,146 @@ fun PackagesCatalogScreen(
                         amountsHidden -> "${filteredPackages.size} paket"
                         else -> "${filteredPackages.size} paket · Mulai ${formatIdr(categoryMinPrice)}"
                     }
-                    NeoSectionHeader(
-                        title = if (selectedCategory == "Semua") "Semua Kategori Paket" else selectedCategory,
-                        trailingText = headerRight,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (selectedCategory == "Semua") "Semua Kategori Paket" else selectedCategory,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = headerRight,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        NeoViewModeToggle(
+                            isTableView = isTableView,
+                            onToggle = { isTableView = it },
+                            listLabel = "Kartu",
+                            tableLabel = "Tabel",
+                            testTagPrefix = "packages",
+                        )
+                    }
                 }
 
                 if (filteredPackages.isEmpty()) {
                     item {
                         NeoEmptyStateCard(
                             icon = Icons.Outlined.PhotoLibrary,
-                            title = if (packages.isEmpty()) "Belum ada paket layanan" else "Belum ada paket di $selectedCategory",
+                            title = if (packages.isEmpty()) "Belum ada paket layanan" else "Paket tidak ditemukan",
                             message = if (packages.isEmpty()) {
                                 "Tambahkan paket foto, durasi, daftar isi, dan harga agar langsung siap di-checkout."
                             } else {
-                                "Buat paket custom khusus kategori ini atau pilih kategori lain di atas."
+                                "Coba ubah kategori, filter tipe paket, atau kata kunci pencarian."
                             },
-                            actionLabel = if (packages.isEmpty()) "Tambah Paket" else "Buat Paket Custom",
+                            actionLabel = if (packages.isEmpty()) "Tambah Paket" else if (hasActiveFilter) "Reset Filter" else "Buat Paket Custom",
                             onAction = {
-                                if (packages.isEmpty()) onAddPackageClick() else onAddCustomPackageClick()
+                                when {
+                                    packages.isEmpty() -> onAddPackageClick()
+                                    hasActiveFilter -> resetAllFilters()
+                                    else -> onAddCustomPackageClick()
+                                }
                             },
                             testTag = "empty_add_package_button",
+                        )
+                    }
+                } else if (isTableView) {
+                    item {
+                        val columns = remember(amountsHidden) {
+                            listOf(
+                                NeoTableColumn<StudioPackage>(
+                                    header = "Nama Paket",
+                                    width = 165.dp,
+                                    isBold = true,
+                                    value = { it.name },
+                                ),
+                                NeoTableColumn(
+                                    header = "Tagline",
+                                    width = 175.dp,
+                                    value = { it.tagline },
+                                ),
+                                NeoTableColumn(
+                                    header = "Kategori",
+                                    width = 140.dp,
+                                    value = { it.category },
+                                ),
+                                NeoTableColumn(
+                                    header = "Label",
+                                    width = 120.dp,
+                                    value = { it.badgeLabel },
+                                ),
+                                NeoTableColumn(
+                                    header = "Tipe",
+                                    width = 92.dp,
+                                    isBold = true,
+                                    accentColor = { pkg -> if (pkg.isCustom) NeoViolet else NeoEmerald },
+                                    value = { if (it.isCustom) "Custom" else "Standar" },
+                                ),
+                                NeoTableColumn(
+                                    header = "Durasi",
+                                    width = 118.dp,
+                                    value = { it.duration },
+                                ),
+                                NeoTableColumn(
+                                    header = "Stok",
+                                    width = 72.dp,
+                                    alignEnd = true,
+                                    isMono = true,
+                                    value = { "${it.stock}" },
+                                ),
+                                NeoTableColumn(
+                                    header = "Harga Mulai",
+                                    width = 140.dp,
+                                    alignEnd = true,
+                                    isMono = true,
+                                    isBold = true,
+                                    accentColor = { NeoEmerald },
+                                    value = {
+                                        if (amountsHidden) "IDR. •••••" else formatIdr(it.effectiveStartingPrice())
+                                    },
+                                ),
+                                NeoTableColumn(
+                                    header = "Variasi Harga",
+                                    width = 225.dp,
+                                    maxLines = 3,
+                                    value = { pkg ->
+                                        if (pkg.priceOptions.isEmpty()) {
+                                            "-"
+                                        } else {
+                                            pkg.priceOptions.joinToString("; ") { opt ->
+                                                val pText = if (amountsHidden) "••••" else formatRp(opt.price)
+                                                val dur = if (opt.duration.isNotBlank()) " (${opt.duration})" else ""
+                                                "${opt.label}$dur: $pText"
+                                            }
+                                        }
+                                    },
+                                ),
+                                NeoTableColumn(
+                                    header = "Isi Paket",
+                                    width = 240.dp,
+                                    maxLines = 3,
+                                    value = { it.inclusions.joinToString(" • ") },
+                                ),
+                                NeoTableColumn(
+                                    header = "Deskripsi",
+                                    width = 220.dp,
+                                    maxLines = 3,
+                                    value = { it.description },
+                                ),
+                            )
+                        }
+                        NeoDataTableCard(
+                            items = filteredPackages,
+                            columns = columns,
+                            onRowClick = onOpenPackageDetail,
+                            testTagPrefix = "packages",
+                            tableTitle = "Tabel Katalog Paket Lengkap",
                         )
                     }
                 } else {
@@ -304,6 +599,7 @@ fun PackagesCatalogScreen(
                             amountsHidden = amountsHidden,
                             onOpenDetail = { onOpenPackageDetail(pkg) },
                             onCheckout = { chosenPkg -> onCheckoutPackage(chosenPkg) },
+                            onShare = { onOpenShareTemplates(pkg) },
                             onEdit = { onEditPackage(pkg) },
                             onDelete = { packageToDelete = pkg },
                         )
@@ -377,10 +673,10 @@ private fun PackageCatalogCard(
     amountsHidden: Boolean,
     onOpenDetail: () -> Unit,
     onCheckout: (StudioPackage) -> Unit,
+    onShare: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val isDark = LocalAppDarkTheme.current
     var selectedOptionIdx by remember(pkg.id, pkg.priceOptions) { mutableStateOf(0) }
     val activeOption = pkg.priceOptions.getOrNull(selectedOptionIdx)
     val activePrice = activeOption?.price ?: pkg.price
@@ -401,7 +697,7 @@ private fun PackageCatalogCard(
     Surface(
         onClick = onOpenDetail,
         interactionSource = cardInteraction,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
         border = neoCardBorder(),
         shadowElevation = neoCardShadow(),
@@ -415,7 +711,7 @@ private fun PackageCatalogCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(180.dp),
+                    .height(150.dp),
             ) {
                 PackageCoverImage(
                     imageUri = pkg.imageUri,
@@ -425,13 +721,13 @@ private fun PackageCatalogCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (pkg.badgeLabel.isNotBlank()) {
                         Surface(
-                            color = NeoObsidian,
+                            color = NeoIndigo,
                             shape = CircleShape,
                         ) {
                             Text(
@@ -446,13 +742,14 @@ private fun PackageCatalogCard(
                     }
 
                     Surface(
-                        color = Color.White,
+                        color = Color.White.copy(alpha = 0.94f),
+                        border = neoControlBorder(),
                         shape = CircleShape,
                     ) {
                         Text(
                             text = pkg.category,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = NeoObsidian,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         )
                     }
@@ -460,8 +757,8 @@ private fun PackageCatalogCard(
             }
 
             Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (pkg.tagline.isNotBlank()) {
                     Text(
@@ -486,6 +783,14 @@ private fun PackageCatalogCard(
                         modifier = Modifier.weight(1f),
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onShare) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = "Share link & template chat paket",
+                                tint = NeoEmerald,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                         IconButton(onClick = onEdit) {
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
@@ -548,7 +853,7 @@ private fun PackageCatalogCard(
                 }
 
                 if (pkg.inclusions.isNotEmpty()) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                    HorizontalDivider(color = neoDividerColor())
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         pkg.inclusions.forEach { item ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -670,6 +975,7 @@ fun PackageDetailScreen(
     onCheckout: (StudioPackage) -> Unit,
     onEditPackage: (StudioPackage) -> Unit,
     onDeletePackage: (StudioPackage) -> Unit,
+    onSharePackage: (StudioPackage) -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
 
@@ -695,7 +1001,7 @@ fun PackageDetailScreen(
     }
 
     val isMetallic = pkg.imageUri.startsWith("preset:metallic")
-    val cardTextColor = if (isMetallic) Color(0xFF3F3F46) else Color.White
+    val cardTextColor = if (isMetallic) NeoMetallicInkPrimary else Color.White
 
     Box(
         modifier = Modifier
@@ -723,16 +1029,16 @@ fun PackageDetailScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 16.dp)
                     .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 // Hero Textured/Photo Package Card (Screenshot 3 exact aspect & card layout)
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp)
+                        .height(180.dp)
                         .testTag("package_detail_hero_card"),
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -748,9 +1054,9 @@ fun PackageDetailScreen(
                                     .background(
                                         Brush.verticalGradient(
                                             colors = listOf(
-                                                Color.Black.copy(alpha = 0.42f),
-                                                Color.Black.copy(alpha = 0.16f),
-                                                Color.Black.copy(alpha = 0.62f),
+                                                Color(0xFF1E293B).copy(alpha = 0.25f),
+                                                Color(0xFF1E293B).copy(alpha = 0.08f),
+                                                Color(0xFF1E293B).copy(alpha = 0.45f),
                                             ),
                                         ),
                                     ),
@@ -760,7 +1066,7 @@ fun PackageDetailScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(20.dp),
+                                .padding(16.dp),
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Row(
@@ -802,7 +1108,7 @@ fun PackageDetailScreen(
                                             color = cardTextColor.copy(alpha = 0.85f),
                                         )
                                         Surface(
-                                            color = if (isMetallic) Color(0xFF52525B) else Color.White.copy(alpha = 0.22f),
+                                            color = if (isMetallic) NeoMetallicInkSecondary else Color.White.copy(alpha = 0.22f),
                                             shape = RoundedCornerShape(6.dp),
                                         ) {
                                             Text(
@@ -919,8 +1225,8 @@ fun PackageDetailScreen(
                             onClick = { onEditPackage(pkg) },
                         )
                         HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            color = neoDividerColor(),
                         )
                         PackageSettingRow(
                             icon = Icons.Outlined.Inventory2,
@@ -930,8 +1236,8 @@ fun PackageDetailScreen(
                             onClick = { onEditPackage(pkg) },
                         )
                         HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            color = neoDividerColor(),
                         )
                         PackageSettingRow(
                             icon = Icons.Outlined.Checklist,
@@ -941,8 +1247,19 @@ fun PackageDetailScreen(
                             onClick = { showInclusionsSheet = true },
                         )
                         HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            color = neoDividerColor(),
+                        )
+                        PackageSettingRow(
+                            icon = Icons.Outlined.Share,
+                            iconBg = NeoEmerald,
+                            title = "Share Link Paket & Chat Template",
+                            subtitle = "Salin link paket publik atau kirim template chat WhatsApp",
+                            onClick = { onSharePackage(pkg) },
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            color = neoDividerColor(),
                         )
                         PackageSettingRow(
                             icon = Icons.Outlined.DeleteOutline,
@@ -988,7 +1305,7 @@ fun PackageDetailScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                HorizontalDivider(color = neoDividerColor())
                 Text(
                     text = "Isi Paket",
                     style = MaterialTheme.typography.titleSmall,
@@ -1099,24 +1416,25 @@ private fun PackageSettingRow(
             .fillMaxWidth()
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(iconBg),
+                .size(34.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(neoSoftTintFor(iconBg))
+                .border(1.dp, neoSoftBorderColorFor(iconBg), RoundedCornerShape(9.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp),
+                tint = iconBg,
+                modifier = Modifier.size(18.dp),
             )
         }
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -1265,9 +1583,9 @@ fun PackageFormScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 16.dp)
                     .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
                     text = "Atur kategori (seperti Paket 2026, Paket 2027, Paket Intimate, atau kategori baru) beserta harga utama dan opsi harga custom.",
@@ -1372,7 +1690,7 @@ fun PackageFormScreen(
                         )
 
                         // Opsi Harga Custom / Variasi Tier
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                        HorizontalDivider(color = neoDividerColor())
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,

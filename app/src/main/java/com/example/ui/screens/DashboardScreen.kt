@@ -2,9 +2,9 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -84,22 +85,36 @@ import com.example.ui.components.animateLongValue
 import com.example.ui.components.animateProgressValue
 import com.example.ui.components.heroScrollParallax
 import com.example.ui.components.rememberPressScaleModifier
-import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.CardPlatinumBottom
 import com.example.ui.theme.NeoAmber
 import com.example.ui.theme.NeoAmberBg
+import com.example.ui.theme.NeoAmberBorder
+import com.example.ui.theme.NeoAmberInk
 import com.example.ui.theme.NeoBlue
 import com.example.ui.theme.NeoEmerald
 import com.example.ui.theme.NeoEmeraldBg
+import com.example.ui.theme.NeoEmeraldBorder
+import com.example.ui.theme.NeoEmeraldInk
+import com.example.ui.theme.NeoIndigo
+import com.example.ui.theme.NeoIndigoBg
+import com.example.ui.theme.NeoIndigoBorder
+import com.example.ui.theme.NeoIndigoInk
 import com.example.ui.theme.NeoRed
 import com.example.ui.theme.NeoRedBg
+import com.example.ui.theme.NeoRedBorder
+import com.example.ui.theme.NeoRedInk
 import com.example.ui.theme.NeoViolet
 import com.example.ui.theme.NeoVioletBg
+import com.example.ui.theme.NeoVioletBorder
+import com.example.ui.theme.NeoVioletInk
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
 import com.example.ui.theme.neoControlBorder
-import com.example.ui.theme.neoSemanticBg
+import com.example.ui.theme.neoDividerColor
+import com.example.ui.theme.neoSoftBorderColorFor
 import com.example.ui.theme.neoSoftButtonColor
 import com.example.ui.theme.neoSoftMutedColor
+import com.example.ui.theme.neoSoftTintFor
 import kotlinx.coroutines.launch
 
 @Composable
@@ -176,8 +191,8 @@ fun DashboardScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 78.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 76.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "dash_header") {
             NeoTopGreetingHeader(
@@ -189,86 +204,113 @@ fun DashboardScreen(
             )
         }
 
-        // Hero Revenue Overview Card (Neo Financial clean white surface)
+        // Hero Revenue Overview Card (Vibrant Royal Indigo Gradient Anchor)
         item(key = "dash_hero") {
-            NeoGroupedCard(modifier = Modifier.heroScrollParallax(listState)) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
+                shadowElevation = 4.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heroScrollParallax(listState),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(NeoIndigo, CardPlatinumBottom),
+                            ),
+                        ),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Total Pendapatan Aktif",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                                color = Color.White.copy(alpha = 0.85f),
+                            )
+                            Surface(
+                                color = Color.White.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                shape = CircleShape,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF6EE7B7)),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "$collectionPercent% Terkumpul",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                        }
+
                         Text(
-                            text = "Total Pendapatan Aktif",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = mask(animatedRevenue),
+                            style = MaterialTheme.typography.displaySmall,
+                            color = Color.White,
+                            modifier = Modifier.testTag("dashboard_total_revenue"),
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(NeoEmerald),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "$collectionPercent% Terkumpul",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = NeoEmerald,
-                            )
-                        }
-                    }
 
-                    Text(
-                        text = mask(animatedRevenue),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.testTag("dashboard_total_revenue"),
-                    )
+                        LinearProgressIndicator(
+                            progress = { animatedCollectionRatio },
+                            color = Color(0xFF6EE7B7),
+                            trackColor = Color.White.copy(alpha = 0.24f),
+                            strokeCap = StrokeCap.Round,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(CircleShape),
+                        )
 
-                    LinearProgressIndicator(
-                        progress = { animatedCollectionRatio },
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = neoSoftMutedColor(),
-                        strokeCap = StrokeCap.Round,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(CircleShape),
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column {
-                            Text(
-                                text = "Pelunasan diterima",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = mask(totalCollected),
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "Sisa tagihan",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = mask(totalRemaining),
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (totalRemaining > 0L) NeoViolet else NeoEmerald,
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Pelunasan diterima",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.78f),
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = mask(totalCollected),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = Color.White,
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "Sisa tagihan",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.78f),
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = mask(totalRemaining),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (totalRemaining > 0L) Color(0xFFFDE68A) else Color(0xFF6EE7B7),
+                                )
+                            }
                         }
                     }
                 }
@@ -306,11 +348,11 @@ fun DashboardScreen(
 
         // 2x2 KPI Summary Cards
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 NeoSectionHeader(title = "Ringkasan Operasional")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     DashboardKpiTile(
                         icon = Icons.AutoMirrored.Rounded.ReceiptLong,
@@ -337,7 +379,7 @@ fun DashboardScreen(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     DashboardKpiTile(
                         icon = Icons.Outlined.People,
@@ -389,12 +431,12 @@ fun DashboardScreen(
                         Text(
                             text = "Kelola Keuangan",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = NeoIndigo,
                         )
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = "Buka halaman Keuangan",
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = NeoIndigo,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -405,8 +447,8 @@ fun DashboardScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(onClick = onOpenFinance)
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -436,13 +478,14 @@ fun DashboardScreen(
                                 )
                             }
                             Surface(
-                                color = if (netCashflow >= 0L) NeoEmerald else NeoRed,
+                                color = if (netCashflow >= 0L) NeoEmeraldBg else NeoRedBg,
+                                border = BorderStroke(1.dp, if (netCashflow >= 0L) NeoEmeraldBorder else NeoRedBorder),
                                 shape = CircleShape,
                             ) {
                                 Text(
                                     text = "${transactions.size} transaksi",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = Color.White,
+                                    color = if (netCashflow >= 0L) NeoEmeraldInk else NeoRedInk,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 )
                             }
@@ -453,18 +496,22 @@ fun DashboardScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                cards.take(2).forEach { card ->
+                                cards.take(2).forEachIndexed { idx, card ->
+                                    val tileBg = if (idx == 0) NeoIndigoBg else NeoEmeraldBg
+                                    val tileBorder = if (idx == 0) NeoIndigoBorder else NeoEmeraldBorder
+                                    val tileLabel = if (idx == 0) NeoIndigo else NeoEmerald
+                                    val tileValue = if (idx == 0) NeoIndigoInk else NeoEmeraldInk
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = neoSoftMutedColor(),
-                                        border = neoControlBorder(),
+                                        color = tileBg,
+                                        border = BorderStroke(1.dp, tileBorder),
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                                             Text(
                                                 text = "${card.bankName} · ${card.category}",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = tileLabel,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -472,7 +519,7 @@ fun DashboardScreen(
                                             Text(
                                                 text = if (amountsHidden) "Rp •••••" else formatRp(card.balance),
                                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurface,
+                                                color = tileValue,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -481,21 +528,22 @@ fun DashboardScreen(
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = NeoViolet,
+                                    color = NeoVioletBg,
+                                    border = BorderStroke(1.dp, NeoVioletBorder),
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                                         Text(
                                             text = "${pockets.size} Kantong",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White,
+                                            color = NeoViolet,
                                             maxLines = 1,
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = if (amountsHidden) "Rp •••••" else formatRp(totalPocketsBalance),
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                            color = Color.White,
+                                            color = NeoVioletInk,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -504,7 +552,7 @@ fun DashboardScreen(
                             }
                         }
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                        HorizontalDivider(color = neoDividerColor())
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -519,13 +567,14 @@ fun DashboardScreen(
                                     modifier = Modifier
                                         .size(32.dp)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(NeoEmerald),
+                                        .background(NeoEmeraldBg)
+                                        .border(1.dp, NeoEmeraldBorder, RoundedCornerShape(8.dp)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.ArrowDownward,
                                         contentDescription = null,
-                                        tint = Color.White,
+                                        tint = NeoEmerald,
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
@@ -554,13 +603,14 @@ fun DashboardScreen(
                                     modifier = Modifier
                                         .size(32.dp)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(NeoRed),
+                                        .background(NeoRedBg)
+                                        .border(1.dp, NeoRedBorder, RoundedCornerShape(8.dp)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.ArrowUpward,
                                         contentDescription = null,
-                                        tint = Color.White,
+                                        tint = NeoRed,
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
@@ -631,12 +681,12 @@ fun DashboardScreen(
                         Text(
                             text = "Kelola Tim",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = NeoIndigo,
                         )
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                             contentDescription = "Buka halaman Tim dan Vendor",
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = NeoIndigo,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -647,8 +697,8 @@ fun DashboardScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(onClick = onOpenTeam)
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -668,13 +718,14 @@ fun DashboardScreen(
                                 )
                             }
                             Surface(
-                                color = NeoAmber,
+                                color = NeoAmberBg,
+                                border = BorderStroke(1.dp, NeoAmberBorder),
                                 shape = CircleShape,
                             ) {
                                 Text(
                                     text = "Honor pending ${mask(unpaidHonor)}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = Color.White,
+                                    color = NeoAmberInk,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 )
                             }
@@ -784,7 +835,7 @@ fun DashboardScreen(
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                     ) {
                         Text(
-                            text = mask(leadPipelineValue),
+                            text = "${leads.size} inquiry",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -799,8 +850,8 @@ fun DashboardScreen(
 
                 NeoGroupedCard {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         StudioCatalogConstants.leadStages
                             .filter { it != "Batal" }
@@ -886,8 +937,8 @@ fun DashboardScreen(
                             )
                             if (idx < previewOrders.lastIndex) {
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    color = neoDividerColor(),
                                 )
                             }
                         }
@@ -948,21 +999,22 @@ private fun DashboardKpiTile(
             .testTag(testTag),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(iconBg),
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(neoSoftTintFor(iconBg))
+                    .border(1.dp, neoSoftBorderColorFor(iconBg), RoundedCornerShape(9.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp),
+                    tint = iconBg,
+                    modifier = Modifier.size(18.dp),
                 )
             }
             Column {

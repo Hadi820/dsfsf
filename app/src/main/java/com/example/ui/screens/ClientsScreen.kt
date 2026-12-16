@@ -1,13 +1,19 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,13 +21,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.People
@@ -50,31 +59,47 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.model.StudioCatalogConstants
 import com.example.data.model.StudioClient
 import com.example.data.model.StudioOrder
 import com.example.data.model.formatIdr
+import com.example.data.model.normalizeWhatsappNumber
+import com.example.ui.components.NeoDataTableCard
 import com.example.ui.components.NeoDateField
 import com.example.ui.components.NeoDropdownField
+import com.example.ui.components.NeoDropdownFilterChip
 import com.example.ui.components.NeoEmptyStateCard
 import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoFullWidthSoftButton
 import com.example.ui.components.NeoGroupedCard
 import com.example.ui.components.NeoListRowItem
 import com.example.ui.components.NeoQuickAction
+import com.example.ui.components.NeoResetFilterChip
 import com.example.ui.components.NeoSectionHeader
-import com.example.ui.components.NeoShowcaseCard
 import com.example.ui.components.NeoSubScreenTopBar
+import com.example.ui.components.NeoTableColumn
 import com.example.ui.components.NeoThreeActionRow
 import com.example.ui.components.NeoTopGreetingHeader
+import com.example.ui.components.NeoViewModeToggle
+import com.example.ui.theme.NeoAmber
 import com.example.ui.theme.NeoBlue
+import com.example.ui.theme.NeoEmerald
+import com.example.ui.theme.NeoEmeraldBg
+import com.example.ui.theme.NeoEmeraldBorder
+import com.example.ui.theme.NeoEmeraldInk
+import com.example.ui.theme.NeoIndigo
+import com.example.ui.theme.NeoIndigoBg
+import com.example.ui.theme.NeoIndigoBorder
 import com.example.ui.theme.NeoRed
 import com.example.ui.theme.NeoViolet
+import com.example.ui.theme.neoControlBorder
+import com.example.ui.theme.neoDividerColor
+import com.example.ui.theme.neoSoftButtonColor
 import com.example.ui.viewmodel.UiState
 
 @Composable
@@ -91,22 +116,84 @@ fun ClientsListScreen(
     val clients = (clientsState as? UiState.Success)?.data.orEmpty()
     var showSearchBar by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var selectedRoleFilter by remember { mutableStateOf("Semua") }
+    var selectedEventTypeFilter by remember { mutableStateOf("Semua") }
+    var selectedOrderStatusFilter by remember { mutableStateOf("Semua") }
+    var selectedCityFilter by remember { mutableStateOf("Semua") }
+    var isTableView by remember { mutableStateOf(false) }
 
-    val filteredClients = remember(clients, searchQuery) {
+    val ordersByClientId = remember(orders) { orders.groupBy { it.clientId } }
+    val roleOptions = remember(clients) {
+        listOf("Semua") + (StudioCatalogConstants.brideTypes + clients.map { it.role.trim() }.filter { it.isNotBlank() }).distinct()
+    }
+    val eventTypeOptions = remember(clients) {
+        listOf("Semua") + (StudioCatalogConstants.eventTypes + clients.map { it.eventType.trim() }.filter { it.isNotBlank() }).distinct()
+    }
+    val orderStatusOptions = remember {
+        listOf("Semua", "Punya Pesanan", "Ada Tagihan", "Belum Ada Pesanan")
+    }
+    val cityOptions = remember(clients) {
+        listOf("Semua") + clients.map { it.city.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+
+    val hasActiveFilter = selectedRoleFilter != "Semua" ||
+        selectedEventTypeFilter != "Semua" ||
+        selectedOrderStatusFilter != "Semua" ||
+        selectedCityFilter != "Semua" ||
+        searchQuery.isNotBlank()
+
+    val resetAllFilters = {
+        selectedRoleFilter = "Semua"
+        selectedEventTypeFilter = "Semua"
+        selectedOrderStatusFilter = "Semua"
+        selectedCityFilter = "Semua"
+        searchQuery = ""
+    }
+
+    val filteredClients = remember(
+        clients,
+        ordersByClientId,
+        searchQuery,
+        selectedRoleFilter,
+        selectedEventTypeFilter,
+        selectedOrderStatusFilter,
+        selectedCityFilter,
+    ) {
         val q = searchQuery.trim().lowercase()
-        if (q.isEmpty()) clients
-        else clients.filter {
-            it.name.lowercase().contains(q) ||
-                it.phone.lowercase().contains(q) ||
-                it.city.lowercase().contains(q) ||
-                it.primaryEventName.lowercase().contains(q)
+        clients.filter { client ->
+            val clientOrders = ordersByClientId[client.id].orEmpty()
+            val activeOrders = clientOrders.filter { it.status != "Dibatalkan" }
+            val remainingSum = activeOrders.sumOf { it.remainingBalance }
+
+            val matchesRole = selectedRoleFilter == "Semua" || client.role.equals(selectedRoleFilter, ignoreCase = true)
+            val matchesEventType = selectedEventTypeFilter == "Semua" || client.eventType.equals(selectedEventTypeFilter, ignoreCase = true)
+            val matchesCity = selectedCityFilter == "Semua" || client.city.trim().equals(selectedCityFilter, ignoreCase = true)
+            val matchesOrderFilter = when (selectedOrderStatusFilter) {
+                "Punya Pesanan" -> clientOrders.isNotEmpty()
+                "Ada Tagihan" -> remainingSum > 0L
+                "Belum Ada Pesanan" -> clientOrders.isEmpty()
+                else -> true
+            }
+            val matchesQuery = q.isEmpty() ||
+                client.name.lowercase().contains(q) ||
+                client.phone.lowercase().contains(q) ||
+                client.email.lowercase().contains(q) ||
+                client.instagram.lowercase().contains(q) ||
+                client.city.lowercase().contains(q) ||
+                client.venueAddress.lowercase().contains(q) ||
+                client.primaryEventName.lowercase().contains(q)
+
+            matchesRole && matchesEventType && matchesCity && matchesOrderFilter && matchesQuery
         }
     }
 
+    val linkedOrderCount = remember(orders) { orders.count { it.clientId.isNotBlank() } }
+    val mask: (Long) -> String = { amt -> if (amountsHidden) "IDR. •••••" else formatIdr(amt) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 80.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             NeoTopGreetingHeader(
@@ -120,7 +207,88 @@ fun ClientsListScreen(
                     if (!showSearchBar) searchQuery = ""
                 },
                 isSearchActive = showSearchBar,
+                showVisibilityToggle = false,
             )
+        }
+
+        // Compact Summary & Quick Action Strip
+        item {
+            NeoGroupedCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${clients.size} Klien · $linkedOrderCount Pesanan",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Pilih klien untuk otomatis isi data pesanan",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            onClick = onQuickNewOrder,
+                            shape = CircleShape,
+                            color = neoSoftButtonColor(),
+                            border = neoControlBorder(),
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 32.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "Order",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = onAddClientClick,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
+                                .testTag("clients_quick_add_btn"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "Klien",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         item {
@@ -153,12 +321,12 @@ fun ClientsListScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surface,
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -173,7 +341,7 @@ fun ClientsListScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 40.dp),
+                            .padding(vertical = 36.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
@@ -188,7 +356,7 @@ fun ClientsListScreen(
                             text = clientsState.message,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(14.dp),
                         )
                     }
                 }
@@ -196,11 +364,78 @@ fun ClientsListScreen(
 
             is UiState.Success -> {
                 item {
-                    NeoSectionHeader(
-                        title = "Profil & Kontak Klien",
-                        trailingText = "${filteredClients.size} tersimpan",
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NeoDropdownFilterChip(
+                            prefixLabel = "Peran",
+                            selectedValue = selectedRoleFilter,
+                            options = roleOptions,
+                            onSelected = { selectedRoleFilter = it },
+                            testTag = "clients_filter_role",
+                        )
+                        NeoDropdownFilterChip(
+                            prefixLabel = "Acara",
+                            selectedValue = selectedEventTypeFilter,
+                            options = eventTypeOptions,
+                            onSelected = { selectedEventTypeFilter = it },
+                            testTag = "clients_filter_event_type",
+                        )
+                        NeoDropdownFilterChip(
+                            prefixLabel = "Pesanan",
+                            selectedValue = selectedOrderStatusFilter,
+                            options = orderStatusOptions,
+                            onSelected = { selectedOrderStatusFilter = it },
+                            testTag = "clients_filter_order_status",
+                        )
+                        if (cityOptions.size > 1) {
+                            NeoDropdownFilterChip(
+                                prefixLabel = "Kota",
+                                selectedValue = selectedCityFilter,
+                                options = cityOptions,
+                                onSelected = { selectedCityFilter = it },
+                                testTag = "clients_filter_city",
+                            )
+                        }
+                        if (hasActiveFilter) {
+                            NeoResetFilterChip(
+                                onClick = resetAllFilters,
+                                testTag = "clients_filter_reset",
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Profil & Kontak Klien",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "${filteredClients.size} dari ${clients.size} klien",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        NeoViewModeToggle(
+                            isTableView = isTableView,
+                            onToggle = { isTableView = it },
+                            testTagPrefix = "clients",
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
                     if (filteredClients.isEmpty()) {
                         NeoEmptyStateCard(
                             icon = Icons.Outlined.People,
@@ -208,23 +443,143 @@ fun ClientsListScreen(
                             message = if (clients.isEmpty()) {
                                 "Simpan profil kontak dan alamat utama klien agar mudah terhubung dengan banyak pesanan."
                             } else {
-                                "Coba kata kunci lain atau tampilkan semua klien."
+                                "Coba ubah filter atau kata kunci pencarian untuk melihat data klien."
                             },
-                            actionLabel = if (clients.isEmpty()) "Tambah Klien Baru" else "Tampilkan Semua Klien",
+                            actionLabel = if (clients.isEmpty()) "Tambah Klien Baru" else "Reset Filter",
                             onAction = {
-                                if (clients.isEmpty()) onAddClientClick() else searchQuery = ""
+                                if (clients.isEmpty()) onAddClientClick() else resetAllFilters()
                             },
                             testTag = "empty_add_client_button",
+                        )
+                    } else if (isTableView) {
+                        val columns = remember(ordersByClientId, amountsHidden) {
+                            listOf(
+                                NeoTableColumn<StudioClient>(
+                                    header = "Nama Klien",
+                                    width = 148.dp,
+                                    isBold = true,
+                                    value = { it.name },
+                                ),
+                                NeoTableColumn(
+                                    header = "Telepon / WA",
+                                    width = 132.dp,
+                                    isMono = true,
+                                    value = { it.phone },
+                                ),
+                                NeoTableColumn(
+                                    header = "Peran",
+                                    width = 128.dp,
+                                    value = { it.role },
+                                ),
+                                NeoTableColumn(
+                                    header = "Acara Utama",
+                                    width = 172.dp,
+                                    value = { it.primaryEventName },
+                                ),
+                                NeoTableColumn(
+                                    header = "Jenis Acara",
+                                    width = 120.dp,
+                                    value = { it.eventType },
+                                ),
+                                NeoTableColumn(
+                                    header = "Tgl Acara",
+                                    width = 112.dp,
+                                    isMono = true,
+                                    value = { it.eventDate },
+                                ),
+                                NeoTableColumn(
+                                    header = "Kota",
+                                    width = 118.dp,
+                                    value = { it.city },
+                                ),
+                                NeoTableColumn(
+                                    header = "Email",
+                                    width = 165.dp,
+                                    value = { it.email },
+                                ),
+                                NeoTableColumn(
+                                    header = "Instagram",
+                                    width = 125.dp,
+                                    value = { it.instagram },
+                                ),
+                                NeoTableColumn(
+                                    header = "Alamat Venue",
+                                    width = 190.dp,
+                                    value = { it.venueAddress },
+                                ),
+                                NeoTableColumn(
+                                    header = "Alamat Rumah",
+                                    width = 190.dp,
+                                    value = { it.homeAddress },
+                                ),
+                                NeoTableColumn(
+                                    header = "Jml Order",
+                                    width = 86.dp,
+                                    alignEnd = true,
+                                    isMono = true,
+                                    value = { "${ordersByClientId[it.id].orEmpty().size}" },
+                                ),
+                                NeoTableColumn(
+                                    header = "Total Nilai",
+                                    width = 136.dp,
+                                    alignEnd = true,
+                                    isMono = true,
+                                    isBold = true,
+                                    accentColor = { c ->
+                                        val total = ordersByClientId[c.id].orEmpty()
+                                            .filter { o -> o.status != "Dibatalkan" }
+                                            .sumOf { o -> o.totalAfterPromo }
+                                        if (total > 0L) NeoEmerald else null
+                                    },
+                                    value = { c ->
+                                        val total = ordersByClientId[c.id].orEmpty()
+                                            .filter { o -> o.status != "Dibatalkan" }
+                                            .sumOf { o -> o.totalAfterPromo }
+                                        mask(total)
+                                    },
+                                ),
+                                NeoTableColumn(
+                                    header = "Sisa Tagihan",
+                                    width = 136.dp,
+                                    alignEnd = true,
+                                    isMono = true,
+                                    accentColor = { c ->
+                                        val rem = ordersByClientId[c.id].orEmpty()
+                                            .filter { o -> o.status != "Dibatalkan" }
+                                            .sumOf { o -> o.remainingBalance }
+                                        if (rem > 0L) NeoAmber else null
+                                    },
+                                    value = { c ->
+                                        val rem = ordersByClientId[c.id].orEmpty()
+                                            .filter { o -> o.status != "Dibatalkan" }
+                                            .sumOf { o -> o.remainingBalance }
+                                        mask(rem)
+                                    },
+                                ),
+                                NeoTableColumn(
+                                    header = "Catatan",
+                                    width = 200.dp,
+                                    value = { it.notes },
+                                ),
+                            )
+                        }
+                        NeoDataTableCard(
+                            items = filteredClients,
+                            columns = columns,
+                            onRowClick = onOpenClientDetail,
+                            testTagPrefix = "clients",
+                            tableTitle = "Tabel Data Klien Lengkap",
                         )
                     } else {
                         NeoGroupedCard {
                             filteredClients.forEachIndexed { idx, client ->
-                                val linkedCount = orders.count { it.clientId == client.id }
+                                val linkedCount = ordersByClientId[client.id].orEmpty().size
                                 NeoListRowItem(
                                     icon = Icons.Rounded.Person,
                                     iconTint = Color.White,
                                     iconBg = NeoViolet,
                                     title = client.name,
+                                    badgeText = client.role.takeIf { it.isNotBlank() },
                                     subtitle = listOf(client.phone, client.city.ifBlank { client.eventType })
                                         .filter { it.isNotBlank() }
                                         .joinToString(" · "),
@@ -234,8 +589,8 @@ fun ClientsListScreen(
                                 )
                                 if (idx < filteredClients.lastIndex) {
                                     HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        color = neoDividerColor(),
                                     )
                                 }
                             }
@@ -249,17 +604,6 @@ fun ClientsListScreen(
                         icon = Icons.Rounded.Add,
                         onClick = onAddClientClick,
                         testTag = "add_client_button",
-                    )
-                }
-
-                item {
-                    NeoShowcaseCard(
-                        title = "Otomatis Isi Data Pengantin",
-                        subtitle = "Pilih profil klien saat membuat pesanan agar kontak, venue, dan alamat kirim terisi instan.",
-                        buttonLabel = "Buat Pesanan",
-                        onAction = onQuickNewOrder,
-                        imageResId = R.drawable.img_pkg_wedding,
-                        imageContentDescription = "Ilustrasi acara pernikahan",
                     )
                 }
             }
@@ -278,7 +622,12 @@ fun ClientDetailScreen(
     onOpenOrder: (StudioOrder) -> Unit,
 ) {
     BackHandler(onBack = onBack)
+    val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf(false) }
+
+    val totalValue = remember(linkedOrders) {
+        linkedOrders.filter { it.status != "Dibatalkan" }.sumOf { it.totalAfterPromo }
+    }
 
     Box(
         modifier = Modifier
@@ -305,14 +654,14 @@ fun ClientDetailScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 16.dp)
                     .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 NeoGroupedCard {
                     Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Text(
                             text = client.primaryEventName.ifBlank { client.name },
@@ -323,9 +672,37 @@ fun ClientDetailScreen(
                             text = listOf(client.phone, client.email, client.instagram)
                                 .filter { it.isNotBlank() }
                                 .joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (linkedOrders.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = NeoIndigoBg,
+                                    border = BorderStroke(1.dp, NeoIndigoBorder),
+                                ) {
+                                    Text(
+                                        text = "${linkedOrders.size} Pesanan",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = NeoIndigo,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = NeoEmeraldBg,
+                                    border = BorderStroke(1.dp, NeoEmeraldBorder),
+                                ) {
+                                    Text(
+                                        text = formatIdr(totalValue),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = NeoEmeraldInk,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                        }
                         NeoThreeActionRow(
                             actions = listOf(
                                 NeoQuickAction(
@@ -336,11 +713,20 @@ fun ClientDetailScreen(
                                     onClick = { onCreateOrderForClient(client) },
                                 ),
                                 NeoQuickAction(
-                                    label = "Edit Profil",
-                                    icon = Icons.Outlined.Edit,
-                                    accentColor = NeoViolet,
-                                    testTag = "client_edit_action",
-                                    onClick = { onEditClient(client) },
+                                    label = "WhatsApp",
+                                    icon = Icons.Outlined.Chat,
+                                    accentColor = NeoEmerald,
+                                    testTag = "client_whatsapp_action",
+                                    onClick = {
+                                        val wa = normalizeWhatsappNumber(client.phone)
+                                        if (wa.isNotBlank()) {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$wa"))
+                                                )
+                                            }
+                                        }
+                                    },
                                 ),
                                 NeoQuickAction(
                                     label = "Hapus",
@@ -357,8 +743,8 @@ fun ClientDetailScreen(
                 NeoSectionHeader(title = "Detail Alamat & Acara")
                 NeoGroupedCard {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         ClientInfoPair("Jenis Pengantin / Peran", client.role)
                         ClientInfoPair("Jenis & Tanggal Acara", "${client.eventType} · ${client.eventDate.ifBlank { "-" }}")
@@ -377,9 +763,9 @@ fun ClientDetailScreen(
                     NeoGroupedCard {
                         Text(
                             text = "Belum ada pesanan yang terhubung ke klien ini.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(14.dp),
                         )
                     }
                 } else {
@@ -398,15 +784,15 @@ fun ClientDetailScreen(
                             )
                             if (idx < linkedOrders.lastIndex) {
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    color = neoDividerColor(),
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
             }
         }
     }
@@ -480,21 +866,21 @@ fun ClientFormScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 16.dp)
                     .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
                     text = "Simpan profil kontak dan alamat utama klien agar mudah terhubung dengan banyak pesanan.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 NeoSectionHeader(title = "Profil & Kontak Klien")
                 NeoGroupedCard {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         NeoFormTextField(
                             label = "Nama Klien / Pengantin *",
@@ -610,9 +996,9 @@ fun ClientFormScreen(
                     ) {
                         Text(
                             text = validationError ?: "",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(12.dp),
                         )
                     }
                 }
@@ -647,19 +1033,19 @@ fun ClientFormScreen(
                         }
                     },
                     enabled = !isSaving,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(50.dp)
                         .testTag("save_client_button"),
                 ) {
                     if (isSaving) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(20.dp),
                             color = MaterialTheme.colorScheme.onPrimary,
                             strokeWidth = 2.dp,
                         )
@@ -671,7 +1057,7 @@ fun ClientFormScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
             }
         }
     }

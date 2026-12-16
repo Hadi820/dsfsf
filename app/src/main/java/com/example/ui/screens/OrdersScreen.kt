@@ -92,16 +92,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.data.model.OrderAdditionalFee
 import com.example.data.model.StudioAccountCard
 import com.example.data.model.StudioCatalogConstants
 import com.example.data.model.StudioOrder
+import com.example.data.model.StudioPackage
 import com.example.data.model.StudioPocket
 import com.example.data.model.StudioTeamMember
 import com.example.data.model.formatIdr
 import com.example.data.model.formatRp
 import com.example.data.model.todayFormattedDate
+import com.example.ui.components.NeoDataTableCard
 import com.example.ui.components.NeoDateField
 import com.example.ui.components.NeoDropdownField
+import com.example.ui.components.NeoDropdownFilterChip
 import com.example.ui.components.NeoEmptyStateCard
 import com.example.ui.components.NeoFilterChip
 import com.example.ui.components.NeoFormTextField
@@ -110,25 +114,32 @@ import com.example.ui.components.NeoGroupedCard
 import com.example.ui.components.NeoListRowItem
 import com.example.ui.components.NeoPhotoPickerField
 import com.example.ui.components.NeoQuickAction
+import com.example.ui.components.NeoResetFilterChip
 import com.example.ui.components.NeoSectionHeader
 import com.example.ui.components.NeoShowcaseCard
 import com.example.ui.components.NeoSubScreenTopBar
+import com.example.ui.components.NeoTableColumn
 import com.example.ui.components.NeoThreeActionRow
 import com.example.ui.components.NeoTopGreetingHeader
+import com.example.ui.components.NeoViewModeToggle
 import com.example.ui.components.NeoVisibilityToggleButton
 import com.example.ui.components.StatusPillChip
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.NeoAmber
-import com.example.ui.theme.NeoAmberBg
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoEmeraldBg
+import com.example.ui.theme.NeoMetallicInkPrimary
+import com.example.ui.theme.NeoMetallicInkSecondary
 import com.example.ui.theme.NeoRed
-import com.example.ui.theme.NeoRedBg
 import com.example.ui.theme.NeoViolet
-import com.example.ui.theme.NeoVioletBg
+import com.example.ui.theme.neoCardBorder
+import com.example.ui.theme.neoCardShadow
+import com.example.ui.theme.neoControlBorder
+import com.example.ui.theme.neoDividerColor
 import com.example.ui.theme.neoSemanticBg
+import com.example.ui.theme.neoSoftButtonColor
 import com.example.ui.theme.neoSoftMutedColor
 import com.example.ui.viewmodel.UiState
+import java.util.UUID
 
 @Composable
 fun OrdersDashboardScreen(
@@ -143,21 +154,64 @@ fun OrdersDashboardScreen(
     onOpenFinance: () -> Unit = {},
 ) {
     var selectedStatusFilter by remember { mutableStateOf("Semua") }
+    var selectedEventTypeFilter by remember { mutableStateOf("Semua") }
+    var selectedPaymentFilter by remember { mutableStateOf("Semua") } // "Semua", "Ada Sisa Tagihan", "Lunas"
+    var selectedCityFilter by remember { mutableStateOf("Semua") }
+    var isTableView by remember { mutableStateOf(false) }
     var filterMenuExpanded by remember { mutableStateOf(false) }
     var showSearchBar by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
 
     val orders = (ordersState as? UiState.Success)?.data.orEmpty()
-    val filteredOrders = remember(orders, selectedStatusFilter, searchQuery) {
+    val eventTypeOptions = remember(orders) {
+        listOf("Semua") + (StudioCatalogConstants.eventTypes + orders.map { it.eventType.trim() }.filter { it.isNotBlank() }).distinct()
+    }
+    val paymentFilterOptions = remember { listOf("Semua", "Ada Sisa Tagihan", "Lunas") }
+    val cityOptions = remember(orders) {
+        listOf("Semua") + orders.map { it.city.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+
+    val hasActiveFilter = selectedStatusFilter != "Semua" ||
+        selectedEventTypeFilter != "Semua" ||
+        selectedPaymentFilter != "Semua" ||
+        selectedCityFilter != "Semua" ||
+        searchQuery.isNotBlank()
+
+    val resetAllFilters = {
+        selectedStatusFilter = "Semua"
+        selectedEventTypeFilter = "Semua"
+        selectedPaymentFilter = "Semua"
+        selectedCityFilter = "Semua"
+        searchQuery = ""
+    }
+
+    val filteredOrders = remember(
+        orders,
+        selectedStatusFilter,
+        selectedEventTypeFilter,
+        selectedPaymentFilter,
+        selectedCityFilter,
+        searchQuery,
+    ) {
         orders.filter { order ->
             val matchesStatus = selectedStatusFilter == "Semua" || order.status == selectedStatusFilter
+            val matchesEventType = selectedEventTypeFilter == "Semua" ||
+                order.eventType.equals(selectedEventTypeFilter, ignoreCase = true)
+            val matchesPayment = when (selectedPaymentFilter) {
+                "Ada Sisa Tagihan" -> order.status != "Dibatalkan" && order.remainingBalance > 0L
+                "Lunas" -> order.status != "Dibatalkan" && order.remainingBalance == 0L
+                else -> true
+            }
+            val matchesCity = selectedCityFilter == "Semua" ||
+                order.city.trim().equals(selectedCityFilter, ignoreCase = true)
             val q = searchQuery.trim().lowercase()
             val matchesQuery = q.isEmpty() ||
                 order.orderNumber.lowercase().contains(q) ||
                 order.brideName.lowercase().contains(q) ||
                 order.eventName.lowercase().contains(q) ||
-                order.city.lowercase().contains(q)
-            matchesStatus && matchesQuery
+                order.city.lowercase().contains(q) ||
+                order.phone.lowercase().contains(q)
+            matchesStatus && matchesEventType && matchesPayment && matchesCity && matchesQuery
         }
     }
 
@@ -180,8 +234,8 @@ fun OrdersDashboardScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             NeoTopGreetingHeader(
@@ -270,56 +324,100 @@ fun OrdersDashboardScreen(
             }
 
             is UiState.Success -> {
-                // Section 1: Data pesanan (Neo Screenshot 1 clean header + borderless white card)
+                // Section 1: Filter Bar + Data pesanan + List/Table
                 item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box {
+                            NeoFilterChip(
+                                label = if (selectedStatusFilter == "Semua") "Status: Semua" else "Status: $selectedStatusFilter",
+                                selected = selectedStatusFilter != "Semua",
+                                showDropdownArrow = true,
+                                onClick = { filterMenuExpanded = true },
+                                testTag = "orders_status_filter_chip",
+                            )
+                            DropdownMenu(
+                                expanded = filterMenuExpanded,
+                                onDismissRequest = { filterMenuExpanded = false },
+                                containerColor = MaterialTheme.colorScheme.surface,
+                            ) {
+                                (listOf("Semua") + StudioCatalogConstants.orderStatuses).forEach { statusOption ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = statusOption,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        },
+                                        onClick = {
+                                            selectedStatusFilter = statusOption
+                                            filterMenuExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        NeoDropdownFilterChip(
+                            prefixLabel = "Acara",
+                            selectedValue = selectedEventTypeFilter,
+                            options = eventTypeOptions,
+                            onSelected = { selectedEventTypeFilter = it },
+                            testTag = "orders_filter_event_type",
+                        )
+                        NeoDropdownFilterChip(
+                            prefixLabel = "Tagihan",
+                            selectedValue = selectedPaymentFilter,
+                            options = paymentFilterOptions,
+                            onSelected = { selectedPaymentFilter = it },
+                            testTag = "orders_filter_payment",
+                        )
+                        if (cityOptions.size > 1) {
+                            NeoDropdownFilterChip(
+                                prefixLabel = "Kota",
+                                selectedValue = selectedCityFilter,
+                                options = cityOptions,
+                                onSelected = { selectedCityFilter = it },
+                                testTag = "orders_filter_city",
+                            )
+                        }
+                        if (hasActiveFilter) {
+                            NeoResetFilterChip(
+                                onClick = resetAllFilters,
+                                testTag = "orders_filter_reset",
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Data pesanan",
+                                text = "Data pesanan (${filteredOrders.size})",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Box {
-                                NeoFilterChip(
-                                    label = selectedStatusFilter,
-                                    selected = selectedStatusFilter != "Semua",
-                                    showDropdownArrow = true,
-                                    onClick = { filterMenuExpanded = true },
-                                    testTag = "orders_status_filter_chip",
-                                )
-                                DropdownMenu(
-                                    expanded = filterMenuExpanded,
-                                    onDismissRequest = { filterMenuExpanded = false },
-                                    containerColor = MaterialTheme.colorScheme.surface,
-                                ) {
-                                    (listOf("Semua") + StudioCatalogConstants.orderStatuses).forEach { statusOption ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    text = statusOption,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                )
-                                            },
-                                            onClick = {
-                                                selectedStatusFilter = statusOption
-                                                filterMenuExpanded = false
-                                            },
-                                        )
-                                    }
-                                }
-                            }
+                            Text(
+                                text = mask(totalRevenue),
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                        Text(
-                            text = mask(totalRevenue),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Spacer(modifier = Modifier.width(8.dp))
+                        NeoViewModeToggle(
+                            isTableView = isTableView,
+                            onToggle = { isTableView = it },
+                            testTagPrefix = "orders",
                         )
                     }
 
@@ -332,18 +430,145 @@ fun OrdersDashboardScreen(
                             message = if (orders.isEmpty()) {
                                 "Buat pesanan baru untuk mencatat item paket, data pengantin, bukti DP, dan perhitungan pelunasan otomatis."
                             } else {
-                                "Coba ubah filter status atau kata kunci pencarian."
+                                "Coba ubah filter status, jenis acara, tagihan, atau kata kunci pencarian."
                             },
-                            actionLabel = if (orders.isEmpty()) "Buat Pesanan Baru" else "Tampilkan Semua Pesanan",
+                            actionLabel = if (orders.isEmpty()) "Buat Pesanan Baru" else "Reset Filter",
                             onAction = {
                                 if (orders.isEmpty()) {
                                     onAddOrderClick()
                                 } else {
-                                    selectedStatusFilter = "Semua"
-                                    searchQuery = ""
+                                    resetAllFilters()
                                 }
                             },
                             testTag = "empty_add_order_button",
+                        )
+                    } else if (isTableView) {
+                        val columns = remember(amountsHidden) {
+                            listOf(
+                                NeoTableColumn<StudioOrder>(
+                                    header = "Kode Order",
+                                    width = 118.dp,
+                                    isMono = true,
+                                    isBold = true,
+                                    value = { it.orderNumber },
+                                ),
+                                NeoTableColumn(
+                                    header = "Tgl Pesan",
+                                    width = 104.dp,
+                                    isMono = true,
+                                    value = { it.orderDate },
+                                ),
+                                NeoTableColumn(
+                                    header = "Status",
+                                    width = 112.dp,
+                                    isBold = true,
+                                    accentColor = { o ->
+                                        when (o.status) {
+                                            "Lunas", "Selesai" -> NeoEmerald
+                                            "DP Terbayar" -> NeoViolet
+                                            "Dibatalkan" -> NeoRed
+                                            else -> NeoAmber
+                                        }
+                                    },
+                                    value = { it.status },
+                                ),
+                                NeoTableColumn(
+                                    header = "Pengantin",
+                                    width = 152.dp,
+                                    isBold = true,
+                                    value = { it.brideName },
+                                ),
+                                NeoTableColumn(
+                                    header = "Tipe Klien",
+                                    width = 122.dp,
+                                    value = { it.brideType },
+                                ),
+                                NeoTableColumn(
+                                    header = "Telepon",
+                                    width = 128.dp,
+                                    isMono = true,
+                                    value = { it.phone },
+                                ),
+                                NeoTableColumn(
+                                    header = "Nama Acara",
+                                    width = 175.dp,
+                                    value = { it.eventName },
+                                ),
+                                NeoTableColumn(
+                                    header = "Jenis Acara",
+                                    width = 120.dp,
+                                    value = { it.eventType },
+                                ),
+                                NeoTableColumn(
+                                    header = "Tgl Acara",
+                                    width = 108.dp,
+                                    isMono = true,
+                                    value = { it.eventDate },
+                                ),
+                                NeoTableColumn(
+                                    header = "Kota",
+                                    width = 118.dp,
+                                    value = { it.city },
+                                ),
+                                NeoTableColumn(
+                                    header = "Item Paket",
+                                    width = 210.dp,
+                                    maxLines = 3,
+                                    value = { it.items.joinToString(", ") },
+                                ),
+                                NeoTableColumn(
+                                    header = "Subtotal",
+                                    width = 132.dp,
+                                    alignEnd = true,
+                                    isMono = true,
+                                    value = { mask(it.subtotal) },
+                                ),
+                                NeoTableColumn(
+                                    header = "Biaya Tambahan",
+                                    width = 132.dp,
+                                    alignEnd = true,
+                                    isMono = true,
+                                    value = { if (it.additionalFeeTotal > 0L) mask(it.additionalFeeTotal) else "-" },
+                                ),
+                                NeoTableColumn(
+                                    header = "Diskon Promo",
+                                    width = 128.dp,
+                                    alignEnd = true,
+                                    isMono = true,
+                                    value = { if (it.promoDiscount > 0L) "-${mask(it.promoDiscount)}" else "-" },
+                                ),
+                                NeoTableColumn(
+                                    header = "Total Akhir",
+                                    width = 140.dp,
+                                    alignEnd = true,
+                                    isMono = true,
+                                    isBold = true,
+                                    value = { mask(it.totalAfterPromo) },
+                                ),
+                                NeoTableColumn(
+                                    header = "Masuk / DP",
+                                    width = 136.dp,
+                                    alignEnd = true,
+                                    isMono = true,
+                                    accentColor = { o -> if (o.settlementReceived > 0L) NeoEmerald else null },
+                                    value = { mask(it.settlementReceived) },
+                                ),
+                                NeoTableColumn(
+                                    header = "Sisa Tagihan",
+                                    width = 136.dp,
+                                    alignEnd = true,
+                                    isMono = true,
+                                    accentColor = { o -> if (o.remainingBalance > 0L) NeoAmber else NeoEmerald },
+                                    value = { mask(it.remainingBalance) },
+                                ),
+                            )
+                        }
+                        NeoDataTableCard(
+                            items = filteredOrders,
+                            columns = columns,
+                            onRowClick = onOpenOrderDetail,
+                            testTagPrefix = "orders",
+                            tableTitle = "Tabel Data Pesanan Lengkap",
                         )
                     } else {
                         NeoGroupedCard {
@@ -368,8 +593,8 @@ fun OrdersDashboardScreen(
                                 )
                                 if (idx < filteredOrders.lastIndex) {
                                     HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        color = neoDividerColor(),
                                     )
                                 }
                             }
@@ -425,8 +650,8 @@ fun OrdersDashboardScreen(
                             testTag = "payment_collected_row",
                         )
                         HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            color = neoDividerColor(),
                         )
                         NeoListRowItem(
                             icon = Icons.Outlined.Payments,
@@ -482,6 +707,7 @@ private data class OrderNextStep(
 @Composable
 fun OrderDetailScreen(
     order: StudioOrder,
+    packages: List<StudioPackage> = emptyList(),
     teamMembers: List<StudioTeamMember> = emptyList(),
     cards: List<StudioAccountCard> = emptyList(),
     pockets: List<StudioPocket> = emptyList(),
@@ -498,6 +724,7 @@ fun OrderDetailScreen(
         pocketId: String,
         syncToFinance: Boolean,
     ) -> Unit,
+    onUpdateAdditionalFees: (List<OrderAdditionalFee>) -> Unit = {},
     onUpdateAssignedTeam: (List<String>) -> Unit = {},
     onOpenTeamMember: (StudioTeamMember) -> Unit = {},
     onDeleteOrder: (StudioOrder) -> Unit,
@@ -507,6 +734,7 @@ fun OrderDetailScreen(
     var showAmountHidden by remember { mutableStateOf(false) }
     var showPaymentSheet by remember { mutableStateOf(false) }
     var showStatementSheet by remember { mutableStateOf(false) }
+    var showAdditionalFeeSheet by remember { mutableStateOf(false) }
     var showAssignTeamSheet by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
@@ -564,7 +792,6 @@ fun OrderDetailScreen(
                 .widthIn(max = 600.dp)
                 .fillMaxSize(),
         ) {
-            // Top Bar matching Screenshot 2: Back on left, Analytics + Settings/Edit on right
             NeoSubScreenTopBar(
                 title = order.orderNumber,
                 subtitle = order.orderDate,
@@ -572,7 +799,7 @@ fun OrderDetailScreen(
                 secondaryActionIcon = Icons.AutoMirrored.Rounded.TrendingUp,
                 secondaryActionContentDescription = "Ringkasan tagihan",
                 onSecondaryAction = { showStatementSheet = true },
-                trailingActionIcon = Icons.Outlined.Settings,
+                trailingActionIcon = Icons.Outlined.Edit,
                 trailingActionContentDescription = "Edit pesanan",
                 onTrailingAction = { onEditOrder(order) },
             )
@@ -583,17 +810,16 @@ fun OrderDetailScreen(
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding(),
             ) {
-                // Peeking metallic card directly behind the rounded white sheet (Screenshot 2)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
+                        .padding(horizontal = 20.dp),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
-                            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)),
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_card_metallic),
@@ -604,36 +830,37 @@ fun OrderDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 text = "KALA STUDIO",
-                                style = MaterialTheme.typography.labelMedium.copy(
+                                style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = JetBrainsMono,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
-                                color = Color(0xFF3F3F46),
+                                color = NeoMetallicInkPrimary,
                             )
                             Text(
                                 text = order.eventType.uppercase(),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF52525B),
+                                color = NeoMetallicInkSecondary,
                             )
                         }
                     }
                 }
 
-                // Seamless white rounded top detail body matching Screenshot 2
                 Surface(
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 18.dp, bottomEnd = 18.dp),
                     color = MaterialTheme.colorScheme.surface,
+                    border = neoCardBorder(),
+                    shadowElevation = neoCardShadow(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -749,7 +976,7 @@ fun OrderDetailScreen(
                             }
                         }
 
-                        // 3 Quick Actions (Screenshot 2: Pay / View statements / Manage)
+                        // 3 Quick Actions (Pelunasan | Tambah Biaya | Rincian) — Tambah Biaya tanpa membuka Edit Order
                         NeoThreeActionRow(
                             actions = listOf(
                                 NeoQuickAction(
@@ -760,16 +987,17 @@ fun OrderDetailScreen(
                                     onClick = { showPaymentSheet = true },
                                 ),
                                 NeoQuickAction(
+                                    label = "Tambah Biaya",
+                                    icon = Icons.Rounded.Add,
+                                    accentColor = NeoViolet,
+                                    testTag = "order_detail_add_fee_action",
+                                    onClick = { showAdditionalFeeSheet = true },
+                                ),
+                                NeoQuickAction(
                                     label = "Rincian",
                                     icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                                     testTag = "order_detail_statement_action",
                                     onClick = { showStatementSheet = true },
-                                ),
-                                NeoQuickAction(
-                                    label = "Edit Data",
-                                    icon = Icons.Outlined.Edit,
-                                    testTag = "order_detail_edit_action",
-                                    onClick = { onEditOrder(order) },
                                 ),
                             ),
                         )
@@ -875,11 +1103,11 @@ fun OrderDetailScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // Item Paket card
                     NeoSectionHeader(title = "Item paket", trailingText = formatIdr(order.subtotal))
@@ -889,23 +1117,23 @@ fun OrderDetailScreen(
                                 text = "Belum ada item paket tercatat.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(14.dp),
                             )
                         } else {
                             order.items.forEachIndexed { idx, line ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(8.dp)
+                                            .size(7.dp)
                                             .clip(CircleShape)
                                             .background(MaterialTheme.colorScheme.primary),
                                     )
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
                                     Text(
                                         text = line,
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
@@ -914,25 +1142,91 @@ fun OrderDetailScreen(
                                 }
                                 if (idx < order.items.lastIndex) {
                                     HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        color = neoDividerColor(),
                                     )
                                 }
                             }
                         }
                     }
 
-                    if (order.additionalFees.isNotEmpty()) {
-                        NeoSectionHeader(
-                            title = "Biaya Tambahan / Package",
-                            trailingText = formatIdr(order.additionalFeeTotal),
-                        )
-                        NeoGroupedCard {
+                    // Always-accessible Biaya Tambahan / Package section with inline + Tambah Biaya
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Biaya Tambahan / Package",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (order.additionalFees.isNotEmpty()) {
+                                Text(
+                                    text = if (showAmountHidden) "••••••" else "Total: ${formatIdr(order.additionalFeeTotal)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = NeoViolet,
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = { showAdditionalFeeSheet = true },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+                                .testTag("order_detail_add_fee_button"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Text(
+                                    text = if (order.additionalFees.isEmpty()) "Tambah Biaya" else "Kelola Biaya",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
+                        }
+                    }
+                    NeoGroupedCard {
+                        if (order.additionalFees.isEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showAdditionalFeeSheet = true }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Belum ada biaya tambahan. Ketuk untuk menambah langsung.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "Tambah biaya",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
                             order.additionalFees.forEachIndexed { idx, fee ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        .clickable { showAdditionalFeeSheet = true }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
@@ -949,15 +1243,15 @@ fun OrderDetailScreen(
                                         )
                                     }
                                     Text(
-                                        text = if (showAmountHidden) "••••••" else formatIdr(fee.amount),
+                                        text = if (showAmountHidden) "••••••" else if (fee.amount == 0L) "Rp 0 (Gratis)" else formatIdr(fee.amount),
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = if (fee.amount == 0L) NeoEmerald else MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                                 if (idx < order.additionalFees.lastIndex) {
                                     HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                                        modifier = Modifier.padding(horizontal = 14.dp),
+                                        color = neoDividerColor(),
                                     )
                                 }
                             }
@@ -1087,7 +1381,7 @@ fun OrderDetailScreen(
                                 uri = order.dpProofUri,
                                 emptyMessage = "Belum ada bukti transfer DP yang diunggah.",
                             )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                            HorizontalDivider(color = neoDividerColor())
                             ProofPreviewItem(
                                 title = "Bukti transfer pelunasan (${order.settlementDate.ifBlank { "-" }})",
                                 uri = order.settlementProofUri,
@@ -1548,6 +1842,19 @@ fun OrderDetailScreen(
         }
     }
 
+    if (showAdditionalFeeSheet) {
+        OrderAdditionalFeesSheet(
+            order = order,
+            packages = packages,
+            isSaving = isSaving,
+            onDismiss = { showAdditionalFeeSheet = false },
+            onSaveFees = { updatedFees ->
+                onUpdateAdditionalFees(updatedFees)
+                showAdditionalFeeSheet = false
+            },
+        )
+    }
+
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
@@ -1569,6 +1876,428 @@ fun OrderDetailScreen(
                 }
             },
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OrderAdditionalFeesSheet(
+    order: StudioOrder,
+    packages: List<StudioPackage>,
+    isSaving: Boolean,
+    onDismiss: () -> Unit,
+    onSaveFees: (List<OrderAdditionalFee>) -> Unit,
+) {
+    var draftFees by remember(order.id) { mutableStateOf(order.additionalFees) }
+    var activeInputTab by remember { mutableStateOf("Manual") }
+    var customFeeName by remember { mutableStateOf("") }
+    var customFeeAmountText by remember { mutableStateOf("") }
+    var validationMsg by remember { mutableStateOf<String?>(null) }
+
+    val draftFeeTotal = draftFees.sumOf { it.amount.coerceAtLeast(0L) }
+    val previewTotal = (order.subtotal + draftFeeTotal - order.promoDiscount).coerceAtLeast(0L)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Biaya Tambahan / Package",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "${order.orderNumber} · ${order.brideName}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = neoSemanticBg(MaterialTheme.colorScheme.secondaryContainer, NeoViolet),
+                ) {
+                    Text(
+                        text = "${draftFees.size} item",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = NeoViolet,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            // Live calculation strip
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = neoSoftMutedColor(),
+                border = neoControlBorder(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text(
+                            text = "Biaya Tambahan",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = formatRp(draftFeeTotal),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = NeoViolet,
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "Total Baru (setelah promo)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = formatIdr(previewTotal),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+
+            // Mode selector: Manual | Template | Paket
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("Manual", "Template", "Paket").forEach { tab ->
+                    val selected = activeInputTab == tab
+                    Surface(
+                        onClick = { activeInputTab = tab },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primary else neoSoftButtonColor(),
+                        border = if (selected) null else neoControlBorder(),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+                            .testTag("add_fee_tab_${tab.lowercase()}"),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = tab,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+
+            when (activeInputTab) {
+                "Manual" -> {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = neoControlBorder(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            NeoFormTextField(
+                                label = "Nama biaya / add-on",
+                                value = customFeeName,
+                                onValueChange = {
+                                    customFeeName = it
+                                    validationMsg = null
+                                },
+                                placeholder = "Mis. Overtime Kru, Cetak Kanvas",
+                                testTag = "sheet_fee_name_input",
+                            )
+                            NeoFormTextField(
+                                label = "Nominal (Rp)",
+                                value = customFeeAmountText,
+                                onValueChange = {
+                                    customFeeAmountText = it.filter { ch -> ch.isDigit() }
+                                    validationMsg = null
+                                },
+                                placeholder = "0",
+                                keyboardType = KeyboardType.Number,
+                                helperText = "Isi 0 untuk bonus / item gratis.",
+                                testTag = "sheet_fee_amount_input",
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Surface(
+                                    onClick = { customFeeAmountText = "0" },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = neoSoftButtonColor(),
+                                    border = neoControlBorder(),
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 44.dp)
+                                        .testTag("sheet_fee_zero_button"),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                    ) {
+                                        Text(
+                                            text = "Set Rp 0",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                                Button(
+                                    onClick = {
+                                        if (customFeeName.isBlank()) {
+                                            validationMsg = "Nama biaya wajib diisi."
+                                        } else {
+                                            val amt = customFeeAmountText.toLongOrNull() ?: 0L
+                                            draftFees = draftFees + OrderAdditionalFee(
+                                                id = "fee_${UUID.randomUUID().toString().take(8)}",
+                                                name = customFeeName.trim(),
+                                                amount = amt.coerceAtLeast(0L),
+                                                sourceType = "Manual",
+                                            )
+                                            customFeeName = ""
+                                            customFeeAmountText = ""
+                                            validationMsg = null
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = NeoViolet,
+                                        contentColor = Color.White,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(44.dp)
+                                        .testTag("sheet_fee_add_manual_button"),
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Tambahkan", style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                            if (validationMsg != null) {
+                                Text(
+                                    text = validationMsg!!,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                "Template" -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StudioCatalogConstants.additionalFeeTemplates.forEach { tpl ->
+                            Surface(
+                                onClick = {
+                                    draftFees = draftFees + OrderAdditionalFee(
+                                        id = "fee_${UUID.randomUUID().toString().take(8)}",
+                                        name = tpl.name,
+                                        amount = tpl.defaultAmount,
+                                        sourceType = "Template",
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = neoSoftMutedColor(),
+                                border = neoControlBorder(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = tpl.name,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = if (tpl.defaultAmount == 0L) "Rp 0" else "+ ${formatRp(tpl.defaultAmount)}",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = NeoViolet,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                "Paket" -> {
+                    if (packages.isEmpty()) {
+                        Text(
+                            text = "Belum ada paket katalog.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            packages.forEach { pkg ->
+                                val pkgPrice = pkg.effectiveStartingPrice()
+                                Surface(
+                                    onClick = {
+                                        draftFees = draftFees + OrderAdditionalFee(
+                                            id = "fee_${UUID.randomUUID().toString().take(8)}",
+                                            name = pkg.name,
+                                            amount = pkgPrice,
+                                            sourceType = "Package",
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = neoSoftMutedColor(),
+                                    border = neoControlBorder(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = pkg.name,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                            Text(
+                                                text = "${pkg.category} · ${pkg.duration}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        Text(
+                                            text = "+ ${formatRp(pkgPrice)}",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = NeoViolet,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (draftFees.isNotEmpty()) {
+                Text(
+                    text = "Daftar Biaya (${draftFees.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = neoControlBorder(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column {
+                        draftFees.forEachIndexed { idx, fee ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = fee.name,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${fee.sourceType} · ${if (fee.amount == 0L) "Rp 0 (Gratis)" else formatRp(fee.amount)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (fee.amount == 0L) NeoEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (fee.amount > 0L) {
+                                    TextButton(
+                                        onClick = {
+                                            draftFees = draftFees.map { if (it.id == fee.id) it.copy(amount = 0L) else it }
+                                        },
+                                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 40.dp),
+                                    ) {
+                                        Text("Rp 0", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { draftFees = draftFees.filterNot { it.id == fee.id } },
+                                    modifier = Modifier.size(44.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        contentDescription = "Hapus biaya",
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            if (idx < draftFees.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    color = neoDividerColor(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = { onSaveFees(draftFees) },
+                enabled = !isSaving,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("sheet_save_additional_fees_button"),
+            ) {
+                Text("Simpan Biaya Tambahan", style = MaterialTheme.typography.labelLarge)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
     }
 }
 
@@ -1610,7 +2339,7 @@ private fun DetailInfoRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
@@ -1619,9 +2348,9 @@ private fun DetailInfoRow(
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
                 .padding(top = 2.dp)
-                .size(20.dp),
+                .size(18.dp),
         )
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
@@ -1641,8 +2370,8 @@ private fun DetailInfoRow(
 @Composable
 private fun DetailDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+        modifier = Modifier.padding(horizontal = 14.dp),
+        color = neoDividerColor(),
     )
 }
 

@@ -3,7 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -55,22 +54,27 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.StudioAccountCard
 import com.example.data.model.StudioPocket
 import com.example.data.model.formatRp
+import com.example.ui.theme.CardCashBottom
+import com.example.ui.theme.CardCashTop
+import com.example.ui.theme.CardEmeraldBottom
+import com.example.ui.theme.CardEmeraldTop
+import com.example.ui.theme.CardPlatinumBottom
+import com.example.ui.theme.CardPlatinumTop
+import com.example.ui.theme.CardVioletBottom
+import com.example.ui.theme.CardVioletTop
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.NeoAmber
-import com.example.ui.theme.NeoAmberBg
 import com.example.ui.theme.NeoBlue
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoEmeraldBg
-import com.example.ui.theme.NeoObsidian
+import com.example.ui.theme.NeoIndigo
 import com.example.ui.theme.NeoViolet
-import com.example.ui.theme.NeoVioletBg
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
 import com.example.ui.theme.neoControlBorder
-import com.example.ui.theme.neoSemanticBg
+import com.example.ui.theme.neoSoftBorderColorFor
 import com.example.ui.theme.neoSoftButtonColor
 import com.example.ui.theme.neoSoftMutedColor
+import com.example.ui.theme.neoSoftTintFor
 
 @Composable
 fun StudioBankCardVisual(
@@ -83,37 +87,26 @@ fun StudioBankCardVisual(
 ) {
     val isCash = card.category.equals("Tunai", ignoreCase = true)
     val gradientColors = when {
-        isCash -> listOf(
-            Color(0xFF232227),
-            Color(0xFF151518),
-            Color(0xFF1E1D23),
-        )
-        card.accentStyle == "Emerald" -> listOf(
-            Color(0xFF132620),
-            Color(0xFF0E1714),
-            Color(0xFF162822),
-        )
-        else -> listOf(
-            Color(0xFF24252A),
-            Color(0xFF121316),
-            Color(0xFF1B1C20),
-        )
+        isCash -> listOf(CardCashTop, CardCashBottom)
+        card.accentStyle == "Emerald" -> listOf(CardEmeraldTop, CardEmeraldBottom)
+        card.accentStyle == "Violet" -> listOf(CardVioletTop, CardVioletBottom)
+        else -> listOf(CardPlatinumTop, CardPlatinumBottom)
     }
 
     val interactionSource = remember { MutableInteractionSource() }
     val scaleModifier = rememberPressScaleModifier(interactionSource, pressedScale = 0.975f)
     val borderStroke = if (isSelected) {
-        BorderStroke(2.2.dp, NeoEmerald)
+        BorderStroke(2.5.dp, Color.White)
     } else {
-        BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+        BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
     }
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF151619),
-        shadowElevation = 8.dp,
+        shape = RoundedCornerShape(18.dp),
+        color = gradientColors.first(),
+        shadowElevation = 4.dp,
         border = borderStroke,
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -125,7 +118,6 @@ fun StudioBankCardVisual(
                 .fillMaxWidth()
                 .background(Brush.linearGradient(colors = gradientColors))
                 .drawBehind {
-                    // Subtle diagonal glossy sheen matching the reference card aesthetic
                     val sheenPath = Path().apply {
                         moveTo(0f, 0f)
                         lineTo(size.width * 0.44f, 0f)
@@ -137,8 +129,8 @@ fun StudioBankCardVisual(
                         path = sheenPath,
                         brush = Brush.linearGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.065f),
-                                Color.White.copy(alpha = 0.015f),
+                                Color.White.copy(alpha = 0.16f),
+                                Color.White.copy(alpha = 0.04f),
                                 Color.Transparent,
                             ),
                             start = Offset(0f, 0f),
@@ -146,11 +138,11 @@ fun StudioBankCardVisual(
                         ),
                     )
                 }
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Top Row: Card Type + Category badge | Bank Name
                 Row(
@@ -165,12 +157,13 @@ fun StudioBankCardVisual(
                         Text(
                             text = card.cardType.ifBlank { "Debit" },
                             style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                color = Color.White.copy(alpha = 0.9f),
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White.copy(alpha = 0.92f),
                             ),
                         )
                         Surface(
-                            color = if (isCash) NeoEmerald else NeoBlue,
+                            color = Color.White.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                             shape = CircleShape,
                         ) {
                             Row(
@@ -212,17 +205,17 @@ fun StudioBankCardVisual(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    CardGoldChip(modifier = Modifier.size(width = 40.dp, height = 28.dp))
+                    CardGoldChip(modifier = Modifier.size(width = 34.dp, height = 24.dp))
                     Text(
                         text = card.maskedNumber,
-                        style = MaterialTheme.typography.bodyMedium.copy(
+                        style = MaterialTheme.typography.bodySmall.copy(
                             fontFamily = JetBrainsMono,
                             fontWeight = FontWeight.Medium,
-                            letterSpacing = 1.2.sp,
+                            letterSpacing = 1.sp,
                         ),
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = Color.White.copy(alpha = 0.92f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -233,12 +226,12 @@ fun StudioBankCardVisual(
                     Text(
                         text = "Saldo Kartu",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = Color.White.copy(alpha = 0.62f),
+                            color = Color.White.copy(alpha = 0.78f),
                         ),
                     )
                     Text(
                         text = if (amountsHidden) "Rp •••••••" else formatRp(card.balance),
-                        style = MaterialTheme.typography.headlineSmall.copy(
+                        style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.2).sp,
                         ),
@@ -258,7 +251,7 @@ fun StudioBankCardVisual(
                             text = "Card Holder",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
-                                color = Color.White.copy(alpha = 0.56f),
+                                color = Color.White.copy(alpha = 0.72f),
                             ),
                         )
                         Spacer(modifier = Modifier.height(2.dp))
@@ -278,7 +271,7 @@ fun StudioBankCardVisual(
                                 text = "Expiry",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.sp,
-                                    color = Color.White.copy(alpha = 0.56f),
+                                    color = Color.White.copy(alpha = 0.72f),
                                 ),
                             )
                             Spacer(modifier = Modifier.height(2.dp))
@@ -288,14 +281,14 @@ fun StudioBankCardVisual(
                                     fontFamily = JetBrainsMono,
                                     fontWeight = FontWeight.SemiBold,
                                 ),
-                                color = Color.White.copy(alpha = 0.92f),
+                                color = Color.White,
                             )
                         } else {
                             Text(
                                 text = "Kantong Terhubung",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 10.sp,
-                                    color = Color.White.copy(alpha = 0.56f),
+                                    color = Color.White.copy(alpha = 0.72f),
                                 ),
                             )
                             Spacer(modifier = Modifier.height(2.dp))
@@ -304,7 +297,7 @@ fun StudioBankCardVisual(
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.SemiBold,
                                 ),
-                                color = NeoEmerald,
+                                color = Color(0xFFD1FAE5),
                             )
                         }
                     }
@@ -321,23 +314,21 @@ private fun CardGoldChip(modifier: Modifier = Modifier) {
         drawRoundRect(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFF6C667),
-                    Color(0xFFD99B30),
-                    Color(0xFFE7B552),
+                    Color(0xFFFDE68A),
+                    Color(0xFFF59E0B),
+                    Color(0xFFFCD34D),
                 ),
             ),
             topLeft = Offset.Zero,
             size = size,
             cornerRadius = corner,
         )
-        val lineColor = Color(0xFF7B5410).copy(alpha = 0.65f)
+        val lineColor = Color(0xFF78350F).copy(alpha = 0.65f)
         val strokeW = 1.2.dp.toPx()
-        // Horizontal circuit lines
         drawLine(lineColor, Offset(0f, size.height * 0.35f), Offset(size.width * 0.34f, size.height * 0.35f), strokeW)
         drawLine(lineColor, Offset(0f, size.height * 0.65f), Offset(size.width * 0.34f, size.height * 0.65f), strokeW)
         drawLine(lineColor, Offset(size.width * 0.66f, size.height * 0.35f), Offset(size.width, size.height * 0.35f), strokeW)
         drawLine(lineColor, Offset(size.width * 0.66f, size.height * 0.65f), Offset(size.width, size.height * 0.65f), strokeW)
-        // Center pad rect
         drawRoundRect(
             color = lineColor,
             topLeft = Offset(size.width * 0.34f, size.height * 0.2f),
@@ -373,7 +364,7 @@ fun StudioPocketCardItem(
     Surface(
         onClick = onClick,
         interactionSource = cardInteraction,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = if (isSelected) BorderStroke(1.8.dp, tintColor) else neoCardBorder(),
         shadowElevation = neoCardShadow(),
@@ -384,8 +375,8 @@ fun StudioPocketCardItem(
             .testTag("pocket_card_${pocket.id}"),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -393,19 +384,20 @@ fun StudioPocketCardItem(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(bgColor),
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(neoSoftTintFor(bgColor))
+                        .border(1.dp, neoSoftBorderColorFor(bgColor), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
+                        tint = tintColor,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = pocket.name,
@@ -457,12 +449,12 @@ fun StudioPocketCardItem(
                     color = neoSoftButtonColor(),
                     border = neoControlBorder(),
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 36.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
                         .then(transferScale)
                         .testTag("pocket_transfer_btn_${pocket.id}"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -470,7 +462,7 @@ fun StudioPocketCardItem(
                             imageVector = Icons.Rounded.SwapHoriz,
                             contentDescription = "Pindah dana kantong",
                             tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(15.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                         Text(
                             text = "Pindah",
@@ -494,7 +486,7 @@ fun StudioPocketCardItem(
                     )
                     Text(
                         text = if (amountsHidden) "Rp •••••••" else formatRp(pocket.balance),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -515,7 +507,7 @@ fun StudioPocketCardItem(
                     strokeCap = StrokeCap.Round,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
+                        .height(5.dp)
                         .clip(CircleShape),
                 )
             }
@@ -529,7 +521,7 @@ fun pocketColorPair(colorKey: String): Pair<Color, Color> = when (colorKey.lower
     "violet" -> NeoViolet to NeoViolet
     "amber" -> NeoAmber to NeoAmber
     "blue" -> NeoBlue to NeoBlue
-    else -> NeoObsidian to NeoObsidian
+    else -> NeoIndigo to NeoIndigo
 }
 
 fun pocketIconForKey(iconKey: String): ImageVector = when (iconKey.lowercase()) {

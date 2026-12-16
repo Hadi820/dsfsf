@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -68,10 +69,13 @@ import com.example.ui.components.NeoGroupedCard
 import com.example.ui.components.NeoPhotoPickerField
 import com.example.ui.components.NeoSectionHeader
 import com.example.ui.components.NeoSubScreenTopBar
+import com.example.ui.theme.CardPlatinumBottom
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoObsidian
+import com.example.ui.theme.NeoIndigo
+import com.example.ui.theme.NeoIndigoBg
+import com.example.ui.theme.NeoIndigoBorder
+import com.example.ui.theme.neoDividerColor
 import com.example.ui.theme.neoSoftMutedColor
 
 @Composable
@@ -228,9 +232,9 @@ fun OrderFormScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 16.dp)
                     .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // --- SECTION 1: DATA PESANAN ---
                 NeoSectionHeader(title = "Data pesanan")
@@ -536,7 +540,7 @@ fun OrderFormScreen(
                         }
 
                         if (additionalFeesList.isNotEmpty()) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                            HorizontalDivider(color = neoDividerColor())
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -891,58 +895,74 @@ fun OrderFormScreen(
                     }
                 }
 
-                // Live Calculation Summary Card (Neo Obsidian Dark Card)
-                val isDark = LocalAppDarkTheme.current
+                // Live Calculation Summary Card (Vibrant Royal Indigo Gradient Card)
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = NeoObsidian,
-                    border = if (isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)) else null,
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
+                    shadowElevation = 3.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(NeoIndigo, CardPlatinumBottom),
+                                ),
+                            ),
                     ) {
-                        Text(
-                            text = "Ringkasan Pembayaran",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = Color.White.copy(alpha = 0.7f),
-                        )
-                        SummaryRow(
-                            label = "Subtotal paket",
-                            value = formatIdr(subtotal),
-                            valueColor = Color.White.copy(alpha = 0.85f),
-                        )
-                        SummaryRow(
-                            label = "Biaya tambahan / package",
-                            value = formatIdr(additionalFeeTotal),
-                            valueColor = Color.White.copy(alpha = 0.85f),
-                        )
-                        if (promoDiscount > 0L) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = "Ringkasan Pembayaran",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White,
+                            )
                             SummaryRow(
-                                label = "Potongan promo",
-                                value = "-${formatIdr(promoDiscount)}",
-                                valueColor = NeoEmerald,
+                                label = "Subtotal paket",
+                                value = formatIdr(subtotal),
+                                labelColor = Color.White.copy(alpha = 0.80f),
+                                valueColor = Color.White,
+                            )
+                            SummaryRow(
+                                label = "Biaya tambahan / package",
+                                value = formatIdr(additionalFeeTotal),
+                                labelColor = Color.White.copy(alpha = 0.80f),
+                                valueColor = Color.White,
+                            )
+                            if (promoDiscount > 0L) {
+                                SummaryRow(
+                                    label = "Potongan promo",
+                                    value = "-${formatIdr(promoDiscount)}",
+                                    labelColor = Color.White.copy(alpha = 0.80f),
+                                    valueColor = Color(0xFF6EE7B7),
+                                )
+                            }
+                            SummaryRow(
+                                label = "Total setelah promo",
+                                value = formatIdr(totalAfterPromo),
+                                labelColor = Color.White,
+                                valueColor = Color.White,
+                                bold = true,
+                            )
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.24f))
+                            SummaryRow(
+                                label = "DP 50%",
+                                value = formatIdr(dp50),
+                                labelColor = Color.White.copy(alpha = 0.80f),
+                                valueColor = Color.White,
+                            )
+                            SummaryRow(
+                                label = "Sisa pelunasan",
+                                value = formatIdr(remaining),
+                                labelColor = Color.White,
+                                valueColor = if (remaining == 0L && totalAfterPromo > 0L) Color(0xFF6EE7B7) else Color(0xFFFDE68A),
+                                bold = true,
                             )
                         }
-                        SummaryRow(
-                            label = "Total setelah promo",
-                            value = formatIdr(totalAfterPromo),
-                            valueColor = Color.White,
-                            bold = true,
-                        )
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
-                        SummaryRow(
-                            label = "DP 50%",
-                            value = formatIdr(dp50),
-                            valueColor = Color.White.copy(alpha = 0.9f),
-                        )
-                        SummaryRow(
-                            label = "Sisa pelunasan",
-                            value = formatIdr(remaining),
-                            valueColor = if (remaining == 0L && totalAfterPromo > 0L) NeoEmerald else Color.White,
-                            bold = true,
-                        )
                     }
                 }
 
@@ -1050,6 +1070,7 @@ private fun SummaryRow(
     label: String,
     value: String,
     valueColor: Color,
+    labelColor: Color = Color.White.copy(alpha = 0.80f),
     bold: Boolean = false,
 ) {
     Row(
@@ -1060,7 +1081,7 @@ private fun SummaryRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.78f),
+            color = labelColor,
         )
         Text(
             text = value,
