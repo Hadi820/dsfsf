@@ -43,9 +43,6 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -53,10 +50,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,21 +79,27 @@ import com.example.data.model.buildPublicPackagesLink
 import com.example.data.model.formatRp
 import com.example.data.model.normalizeWhatsappNumber
 import com.example.data.model.renderChatTemplate
+import com.example.ui.components.NeoBadgeVariant
+import com.example.ui.components.NeoButtonSize
+import com.example.ui.components.NeoConfirmDialog
 import com.example.ui.components.NeoDropdownField
 import com.example.ui.components.NeoEmptyStateCard
 import com.example.ui.components.NeoFilterChip
 import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoFullWidthSoftButton
 import com.example.ui.components.NeoGroupedCard
+import com.example.ui.components.NeoOutlineButton
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoSectionHeader
+import com.example.ui.components.NeoSolidBadge
 import com.example.ui.components.NeoSubScreenTopBar
+import com.example.ui.components.NeoSuccessButton
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.NeoEmerald
+import com.example.ui.theme.NeoBorder
+import com.example.ui.theme.NeoSecondary
+import com.example.ui.theme.NeoSecondaryBackground
+import com.example.ui.theme.NeoSurface
 import com.example.ui.theme.NeoViolet
-import com.example.ui.theme.NeoVioletBg
-import com.example.ui.theme.neoControlBorder
-import com.example.ui.theme.neoSoftButtonColor
-import com.example.ui.theme.neoSoftMutedColor
 import com.example.ui.viewmodel.UiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -540,7 +541,8 @@ Isi form inquiry kami di sini ya untuk cek jadwal:
                             Surface(
                                 onClick = { body = if (body.isBlank()) token else "$body $token" },
                                 shape = CircleShape,
-                                color = NeoVioletBg,
+                                color = NeoSecondaryBackground,
+                                border = BorderStroke(1.dp, NeoSecondary),
                                 modifier = Modifier.defaultMinSize(minHeight = 34.dp),
                             ) {
                                 Text(
@@ -549,7 +551,7 @@ Isi form inquiry kami di sini ya untuk cek jadwal:
                                         fontFamily = JetBrainsMono,
                                         fontWeight = FontWeight.SemiBold,
                                     ),
-                                    color = NeoViolet,
+                                    color = NeoSecondary,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 )
                             }
@@ -567,7 +569,8 @@ Isi form inquiry kami di sini ya untuk cek jadwal:
                     testTag = "template_body_input",
                 )
 
-                Button(
+                NeoPrimaryButton(
+                    text = if (isSaving) "Menyimpan..." else if (editingTemplate == null) "Simpan Template" else "Simpan Perubahan",
                     onClick = {
                         onSaveTemplate(
                             StudioChatTemplate(
@@ -584,18 +587,10 @@ Isi form inquiry kami di sini ya untuk cek jadwal:
                         }
                     },
                     enabled = !isSaving && title.isNotBlank() && body.isNotBlank(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("save_chat_template_button"),
-                ) {
-                    Text(if (editingTemplate == null) "Simpan Template" else "Simpan Perubahan")
-                }
+                    isLoading = isSaving,
+                    size = NeoButtonSize.LARGE,
+                    testTag = "save_chat_template_button",
+                )
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
@@ -603,23 +598,16 @@ Isi form inquiry kami di sini ya untuk cek jadwal:
 
     if (templateToDelete != null) {
         val target = templateToDelete!!
-        AlertDialog(
-            onDismissRequest = { templateToDelete = null },
-            title = { Text("Hapus Chat Template?") },
-            text = { Text("Template \"${target.title}\" akan dihapus.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        templateToDelete = null
-                        onDeleteTemplate(target)
-                    },
-                ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error)
-                }
+        NeoConfirmDialog(
+            title = "Hapus Chat Template?",
+            message = "Template \"${target.title}\" akan dihapus.",
+            confirmLabel = "Hapus",
+            isDanger = true,
+            onConfirm = {
+                templateToDelete = null
+                onDeleteTemplate(target)
             },
-            dismissButton = {
-                TextButton(onClick = { templateToDelete = null }) { Text("Batal") }
-            },
+            onDismiss = { templateToDelete = null },
         )
     }
 }
@@ -634,8 +622,8 @@ private fun CompactPublicLinkPill(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = neoControlBorder(),
+        color = NeoSurface,
+        border = BorderStroke(1.dp, NeoBorder),
         modifier = modifier,
     ) {
         Row(
@@ -700,17 +688,10 @@ private fun ChatTemplateCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Surface(
-                        color = NeoVioletBg,
-                        shape = CircleShape,
-                    ) {
-                        Text(
-                            text = template.category,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = NeoViolet,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                        )
-                    }
+                    NeoSolidBadge(
+                        text = template.category,
+                        variant = NeoBadgeVariant.VIOLET,
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = template.title,
@@ -740,9 +721,9 @@ private fun ChatTemplateCard(
             }
 
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = neoSoftMutedColor(),
-                border = neoControlBorder(),
+                shape = RoundedCornerShape(12.dp),
+                color = NeoSecondaryBackground,
+                border = BorderStroke(1.dp, NeoBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
@@ -753,54 +734,31 @@ private fun ChatTemplateCard(
                 )
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            HorizontalDivider(color = NeoBorder)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(
+                NeoOutlineButton(
+                    text = "Salin Chat",
+                    leadingIcon = Icons.Outlined.ContentCopy,
                     onClick = onCopy,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 46.dp)
-                        .testTag("copy_chat_template_${template.id}"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ContentCopy,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Salin Chat", maxLines = 1, style = MaterialTheme.typography.labelMedium)
-                }
+                    size = NeoButtonSize.MEDIUM,
+                    fillMaxWidth = true,
+                    modifier = Modifier.weight(1f),
+                    testTag = "copy_chat_template_${template.id}",
+                )
 
-                Button(
+                NeoSuccessButton(
+                    text = if (targetLead != null) "Kirim ke WA" else "Bagikan Chat",
+                    leadingIcon = if (targetLead != null) Icons.AutoMirrored.Rounded.Send else Icons.Outlined.Share,
                     onClick = onSendWhatsapp,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NeoEmerald,
-                        contentColor = Color.White,
-                    ),
-                    modifier = Modifier
-                        .weight(1.1f)
-                        .defaultMinSize(minHeight = 46.dp)
-                        .testTag("send_chat_template_${template.id}"),
-                ) {
-                    Icon(
-                        imageVector = if (targetLead != null) Icons.AutoMirrored.Rounded.Send else Icons.Outlined.Share,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (targetLead != null) "Kirim ke WA" else "Bagikan Chat",
-                        maxLines = 1,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    )
-                }
+                    size = NeoButtonSize.MEDIUM,
+                    fillMaxWidth = true,
+                    modifier = Modifier.weight(1.1f),
+                    testTag = "send_chat_template_${template.id}",
+                )
             }
         }
     }

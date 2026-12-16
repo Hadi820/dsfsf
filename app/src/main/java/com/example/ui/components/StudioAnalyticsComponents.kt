@@ -68,6 +68,7 @@ import com.example.ui.theme.NeoAmber
 import com.example.ui.theme.NeoAmberBg
 import com.example.ui.theme.NeoBlue
 import com.example.ui.theme.NeoBlueBg
+import com.example.ui.theme.NeoDangerDark
 import com.example.ui.theme.NeoEmerald
 import com.example.ui.theme.NeoEmeraldBg
 import com.example.ui.theme.NeoIndigo
@@ -75,8 +76,10 @@ import com.example.ui.theme.NeoIndigoBg
 import com.example.ui.theme.NeoIndigoBorder
 import com.example.ui.theme.NeoRed
 import com.example.ui.theme.NeoRedBg
+import com.example.ui.theme.NeoSuccessDark
 import com.example.ui.theme.NeoViolet
 import com.example.ui.theme.NeoVioletBg
+import com.example.ui.theme.NeoWarningDark
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
 import com.example.ui.theme.neoControlBorder
@@ -141,24 +144,23 @@ fun FinanceAnalyticsSection(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(NeoIndigoBg)
-                        .border(1.dp, NeoIndigoBorder, RoundedCornerShape(9.dp)),
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(NeoIndigo),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Analytics,
                         contentDescription = null,
-                        tint = NeoIndigo,
-                        modifier = Modifier.size(17.dp),
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp),
                     )
                 }
                 Column {
                     Text(
                         text = "Analisis Keuangan",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
                         text = "Rasio arus kas, alokasi kartu & kategori",
@@ -168,43 +170,23 @@ fun FinanceAnalyticsSection(
                 }
             }
 
-            Surface(
+            NeoOutlineButton(
+                text = "Detail",
                 onClick = onOpenFullCategorySheet,
-                shape = CircleShape,
-                color = neoSoftButtonColor(),
-                border = neoControlBorder(),
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 48.dp, minHeight = 34.dp)
-                    .testTag("finance_analytics_detail_btn"),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PieChart,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = "Detail",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
+                leadingIcon = Icons.Outlined.PieChart,
+                size = NeoButtonSize.SMALL,
+                fillMaxWidth = false,
+                testTag = "finance_analytics_detail_btn",
+            )
         }
 
         NeoGroupedCard {
             Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Segmented tab switcher with crisp border in Light & Dark modes
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = neoSoftMutedColor(),
                     border = neoControlBorder(),
                     modifier = Modifier.fillMaxWidth(),
@@ -217,36 +199,32 @@ fun FinanceAnalyticsSection(
                     ) {
                         tabs.forEachIndexed { idx, label ->
                             val selected = selectedTab == idx
-                            val bg by animateColorAsState(
-                                targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                animationSpec = tween(180),
-                                label = "analytics_tab_bg",
-                            )
                             val fg by animateColorAsState(
-                                targetValue = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                targetValue = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                                 animationSpec = tween(180),
                                 label = "analytics_tab_fg",
                             )
-                            Surface(
-                                onClick = { selectedTab = idx },
-                                shape = RoundedCornerShape(9.dp),
-                                color = bg,
+                            Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 34.dp)
-                                    .testTag("finance_analytics_tab_$idx"),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                        ),
-                                        color = fg,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 36.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(
+                                        brush = if (selected) com.example.ui.theme.PrimaryBlueGradient else androidx.compose.ui.graphics.SolidColor(Color.Transparent),
                                     )
-                                }
+                                    .clickable { selectedTab = idx }
+                                    .testTag("finance_analytics_tab_$idx"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    ),
+                                    color = fg,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }
@@ -458,12 +436,8 @@ private fun CashflowDonutTab(
             }
         }
         Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = if (netBalance >= 0L) neoSemanticBg(NeoEmeraldBg, NeoEmerald) else neoSemanticBg(NeoRedBg, NeoRed),
-            border = BorderStroke(
-                1.dp,
-                if (netBalance >= 0L) NeoEmerald else NeoRed,
-            ),
+            shape = RoundedCornerShape(10.dp),
+            color = if (netBalance >= 0L) NeoSuccessDark else NeoDangerDark,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -474,13 +448,13 @@ private fun CashflowDonutTab(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
                     contentDescription = null,
-                    tint = if (netBalance >= 0L) NeoEmerald else NeoRed,
-                    modifier = Modifier.size(16.dp),
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = insightText,
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White,
                 )
             }
         }
@@ -899,23 +873,22 @@ fun DashboardAnalyticsCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(30.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(NeoIndigoBg)
-                        .border(1.dp, NeoIndigoBorder, RoundedCornerShape(8.dp)),
+                        .background(NeoIndigo),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.AutoGraph,
                         contentDescription = null,
-                        tint = NeoIndigo,
-                        modifier = Modifier.size(15.dp),
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
                 Text(
                     text = "Analisis Performa Studio",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
             }
             Row(
@@ -1034,7 +1007,7 @@ fun DashboardAnalyticsCard(
                     DashboardMiniStatChip(
                         label = "Tunggu DP",
                         count = "$waitingCount",
-                        bg = NeoAmber,
+                        bg = NeoWarningDark,
                         fg = Color.White,
                         onClick = onOpenOrders,
                         modifier = Modifier.weight(1f),
@@ -1050,7 +1023,7 @@ fun DashboardAnalyticsCard(
                     DashboardMiniStatChip(
                         label = "Lunas",
                         count = "$paidCount",
-                        bg = NeoEmerald,
+                        bg = NeoSuccessDark,
                         fg = Color.White,
                         onClick = onOpenOrders,
                         modifier = Modifier.weight(1f),

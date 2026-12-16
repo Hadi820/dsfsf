@@ -34,15 +34,11 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -81,12 +77,18 @@ import com.example.data.model.buildInvoiceNumber
 import com.example.data.model.formatIdr
 import com.example.data.model.formatIndonesianDate
 import com.example.data.model.todayFormattedDate
+import com.example.ui.components.NeoButtonSize
 import com.example.ui.components.NeoDateField
 import com.example.ui.components.NeoFormTextField
+import com.example.ui.components.NeoOutlineButton
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoSubScreenTopBar
 import com.example.ui.components.StatusDotText
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.neoSoftMutedColor
+import com.example.ui.theme.NeoBorder
+import com.example.ui.theme.NeoPrimary
+import com.example.ui.theme.NeoSecondaryBackground
+import com.example.ui.theme.NeoSurface
 import com.example.util.InvoicePdfGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -215,9 +217,10 @@ fun InvoiceDocumentScreen(
             ) {
                 // Sleek document controls strip above the paper sheet
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                    shape = RoundedCornerShape(14.dp),
+                    color = NeoSurface,
+                    border = BorderStroke(1.dp, NeoBorder),
+                    shadowElevation = 2.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -234,15 +237,15 @@ fun InvoiceDocumentScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(36.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(neoSoftMutedColor()),
+                                    .background(NeoPrimary),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.PictureAsPdf,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    tint = Color.White,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
@@ -270,27 +273,28 @@ fun InvoiceDocumentScreen(
 
                         Surface(
                             onClick = { showCustomizeSheet = true },
-                            shape = CircleShape,
-                            color = neoSoftMutedColor(),
+                            shape = RoundedCornerShape(10.dp),
+                            color = NeoSecondaryBackground,
+                            border = BorderStroke(1.dp, NeoBorder),
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 34.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 36.dp)
                                 .testTag("invoice_customize_chip"),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Edit,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(13.dp),
+                                    tint = NeoPrimary,
+                                    modifier = Modifier.size(14.dp),
                                 )
                                 Text(
                                     text = "Ubah Info",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = NeoPrimary,
                                 )
                             }
                         }
@@ -313,12 +317,12 @@ fun InvoiceDocumentScreen(
 
             // Sticky PDF Action Bar
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = NeoSurface,
                 tonalElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.navigationBarsPadding()) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    HorizontalDivider(color = NeoBorder)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -326,7 +330,9 @@ fun InvoiceDocumentScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OutlinedButton(
+                        NeoOutlineButton(
+                            text = "Bagikan PDF",
+                            leadingIcon = Icons.Outlined.Share,
                             onClick = {
                                 scope.launch {
                                     isExporting = true
@@ -358,64 +364,26 @@ fun InvoiceDocumentScreen(
                                 }
                             },
                             enabled = !isExporting,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("invoice_share_pdf_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Share,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Bagikan PDF",
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
+                            size = NeoButtonSize.LARGE,
+                            fillMaxWidth = true,
+                            testTag = "invoice_share_pdf_button",
+                            modifier = Modifier.weight(1f),
+                        )
 
-                        Button(
+                        NeoPrimaryButton(
+                            text = if (isExporting) "Memproses..." else "Simpan PDF",
+                            leadingIcon = Icons.Outlined.Download,
                             onClick = {
                                 val safeName = "Invoice_${invoiceNumber.replace(" ", "_")}.pdf"
                                 savePdfLauncher.launch(safeName)
                             },
                             enabled = !isExporting,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                            modifier = Modifier
-                                .weight(1.2f)
-                                .height(48.dp)
-                                .testTag("invoice_save_pdf_button"),
-                        ) {
-                            if (isExporting) {
-                                CircularProgressIndicator(
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.Download,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isExporting) "Memproses..." else "Simpan PDF",
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
+                            isLoading = isExporting,
+                            size = NeoButtonSize.LARGE,
+                            fillMaxWidth = true,
+                            testTag = "invoice_save_pdf_button",
+                            modifier = Modifier.weight(1.2f),
+                        )
                     }
                 }
             }
@@ -460,25 +428,17 @@ fun InvoiceDocumentScreen(
                     minLines = 2,
                     testTag = "invoice_terms_input",
                 )
-                Button(
+                NeoPrimaryButton(
+                    text = "Terapkan ke Dokumen",
                     onClick = {
                         if (draftInvNo.isNotBlank()) invoiceNumber = draftInvNo.trim()
                         if (draftDate.isNotBlank()) issuedDate = draftDate.trim()
                         termsText = draftTerms.trim()
                         showCustomizeSheet = false
                     },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("invoice_apply_customize_button"),
-                ) {
-                    Text("Terapkan ke Dokumen")
-                }
+                    size = NeoButtonSize.LARGE,
+                    testTag = "invoice_apply_customize_button",
+                )
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }

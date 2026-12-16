@@ -7,6 +7,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -66,10 +68,12 @@ import com.example.data.model.StudioTransaction
 import com.example.data.model.formatRp
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.NeoDangerDark
 import com.example.ui.theme.NeoEmerald
 import com.example.ui.theme.NeoEmeraldBg
 import com.example.ui.theme.NeoRed
 import com.example.ui.theme.NeoRedBg
+import com.example.ui.theme.NeoSuccessDark
 import com.example.ui.theme.neoControlBorder
 import com.example.ui.theme.neoSemanticBg
 import com.example.ui.theme.neoSoftButtonColor
@@ -372,44 +376,44 @@ fun IncomeExpenseChartTabContent(
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 ChartGrouping.entries.forEachIndexed { idx, group ->
                     val isSelected = grouping == idx
-                    val bg by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else neoSoftButtonColor(),
-                        animationSpec = tween(160),
-                        label = "chart_group_bg",
-                    )
                     val fg by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                         animationSpec = tween(160),
                         label = "chart_group_fg",
                     )
-                    Surface(
-                        onClick = { grouping = idx },
-                        shape = CircleShape,
-                        color = bg,
-                        border = if (isSelected) null else neoControlBorder(),
+                    Box(
                         modifier = Modifier
-                            .defaultMinSize(minWidth = 44.dp, minHeight = 28.dp)
-                            .testTag("chart_grouping_${group.tag}"),
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = group.label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                ),
-                                color = fg,
+                            .defaultMinSize(minWidth = 44.dp, minHeight = 30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                brush = if (isSelected) com.example.ui.theme.PrimaryBlueGradient else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surface),
                             )
-                        }
+                            .then(
+                                if (!isSelected) {
+                                    Modifier.border(1.dp, com.example.ui.theme.NeoInputBorder, RoundedCornerShape(8.dp))
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .clickable { grouping = idx }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .testTag("chart_grouping_${group.tag}"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = group.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            ),
+                            color = fg,
+                        )
                     }
                 }
             }
 
             // Chart visual switcher (Batang / Tren)
             Surface(
-                shape = CircleShape,
+                shape = RoundedCornerShape(9.dp),
                 color = neoSoftMutedColor(),
                 border = neoControlBorder(),
             ) {
@@ -506,7 +510,7 @@ fun IncomeExpenseChartTabContent(
                         Spacer(modifier = Modifier.width(8.dp))
                         Surface(
                             shape = CircleShape,
-                            color = if (netPositive) NeoEmerald else NeoRed,
+                            color = if (netPositive) NeoSuccessDark else NeoDangerDark,
                         ) {
                             val signPrefix = if (amountsHidden) "" else if (netPositive) "+" else "-"
                             val absNet = kotlin.math.abs(activePoint.net)

@@ -42,9 +42,6 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -57,7 +54,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -72,13 +68,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.example.R
 import com.example.data.model.StudioAccountCard
 import com.example.data.model.StudioCatalogConstants
 import com.example.data.model.StudioOrder
@@ -91,6 +85,10 @@ import com.example.data.model.formatRp
 import com.example.data.model.todayFormattedDate
 import com.example.ui.components.AnimatedScrollReveal
 import com.example.ui.components.FinanceAnalyticsSection
+import com.example.ui.components.NeoBadgeVariant
+import com.example.ui.components.NeoButtonSize
+import com.example.ui.components.NeoConfirmDialog
+import com.example.ui.components.NeoDangerButton
 import com.example.ui.components.NeoDataTableCard
 import com.example.ui.components.NeoDateField
 import com.example.ui.components.NeoDropdownField
@@ -99,12 +97,17 @@ import com.example.ui.components.NeoEmptyStateCard
 import com.example.ui.components.NeoFilterChip
 import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoFullWidthSoftButton
+import com.example.ui.components.NeoGradientCard
+import com.example.ui.components.NeoGradientCardStyle
 import com.example.ui.components.NeoGroupedCard
 import com.example.ui.components.NeoListRowItem
+import com.example.ui.components.NeoOutlineButton
 import com.example.ui.components.NeoPhotoPickerField
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoQuickAction
 import com.example.ui.components.NeoResetFilterChip
 import com.example.ui.components.NeoSectionHeader
+import com.example.ui.components.NeoSolidBadge
 import com.example.ui.components.NeoSubScreenTopBar
 import com.example.ui.components.NeoTableColumn
 import com.example.ui.components.NeoThreeActionRow
@@ -118,31 +121,22 @@ import com.example.ui.components.animateProgressValue
 import com.example.ui.components.heroScrollParallax
 import com.example.ui.components.rememberIsScrolled
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.NeoBorder
+import com.example.ui.theme.NeoDangerDark
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoEmeraldBg
-import com.example.ui.theme.NeoEmeraldBorder
-import com.example.ui.theme.NeoEmeraldInk
-import com.example.ui.theme.NeoIndigo
-import com.example.ui.theme.NeoIndigoBg
-import com.example.ui.theme.NeoIndigoBorder
-import com.example.ui.theme.NeoIndigoInk
-import com.example.ui.theme.NeoMetallicInkPrimary
-import com.example.ui.theme.NeoMetallicInkSecondary
+import com.example.ui.theme.NeoHeadingText
+import com.example.ui.theme.NeoInputBorder
+import com.example.ui.theme.NeoPrimary
 import com.example.ui.theme.NeoRed
-import com.example.ui.theme.NeoRedBg
-import com.example.ui.theme.NeoRedBorder
-import com.example.ui.theme.NeoRedInk
+import com.example.ui.theme.NeoSecondaryBackground
+import com.example.ui.theme.NeoSuccessDark
+import com.example.ui.theme.NeoSurface
 import com.example.ui.theme.NeoViolet
-import com.example.ui.theme.NeoVioletBg
-import com.example.ui.theme.NeoVioletBorder
-import com.example.ui.theme.NeoVioletInk
+import com.example.ui.theme.PrimaryBlueGradient
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
 import com.example.ui.theme.neoControlBorder
 import com.example.ui.theme.neoDividerColor
-import com.example.ui.theme.neoSemanticBg
-import com.example.ui.theme.neoSoftButtonColor
-import com.example.ui.theme.neoSoftMutedColor
 import com.example.ui.viewmodel.UiState
 import kotlinx.coroutines.launch
 
@@ -381,14 +375,9 @@ fun FinanceScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(38.dp)
-                                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
+                                    .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                                    .background(PrimaryBlueGradient),
                             ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.img_card_metallic),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -402,25 +391,20 @@ fun FinanceScreen(
                                             fontFamily = JetBrainsMono,
                                             fontWeight = FontWeight.Bold,
                                         ),
-                                        color = NeoMetallicInkPrimary,
+                                        color = Color.White,
                                     )
                                     Text(
                                         text = "${cards.size} KARTU · ${pockets.size} KANTONG",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = NeoMetallicInkSecondary,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = Color.White.copy(alpha = 0.9f),
                                     )
                                 }
                             }
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(
-                                topStart = 20.dp,
-                                topEnd = 20.dp,
-                                bottomStart = 18.dp,
-                                bottomEnd = 18.dp,
-                            ),
-                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(14.dp),
+                            color = NeoSurface,
                             border = neoCardBorder(),
                             shadowElevation = neoCardShadow(),
                             modifier = Modifier.fillMaxWidth(),
@@ -441,9 +425,8 @@ fun FinanceScreen(
                                     )
                                     Surface(
                                         onClick = { showCategorySheet = true },
-                                        color = if (netBalance >= 0L) NeoEmeraldBg else NeoRedBg,
-                                        border = BorderStroke(1.dp, if (netBalance >= 0L) NeoEmeraldBorder else NeoRedBorder),
-                                        shape = CircleShape,
+                                        color = if (netBalance >= 0L) NeoSuccessDark else NeoDangerDark,
+                                        shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier.testTag("finance_summary_action"),
                                     ) {
                                         Row(
@@ -454,13 +437,13 @@ fun FinanceScreen(
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
                                                 contentDescription = "Lihat ringkasan kategori",
-                                                tint = if (netBalance >= 0L) NeoEmerald else NeoRed,
+                                                tint = Color.White,
                                                 modifier = Modifier.size(13.dp),
                                             )
                                             Text(
                                                 text = "Margin $marginPercent%",
                                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                color = if (netBalance >= 0L) NeoEmeraldInk else NeoRedInk,
+                                                color = Color.White,
                                             )
                                         }
                                     }
@@ -469,8 +452,8 @@ fun FinanceScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = if (amountsHidden) "Rp •••••••" else formatRp(animatedLiquidity),
-                                        style = MaterialTheme.typography.displaySmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                                        color = NeoHeadingText,
                                         modifier = Modifier.testTag("finance_net_balance"),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -485,49 +468,43 @@ fun FinanceScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = NeoIndigoBg,
-                                        border = BorderStroke(1.dp, NeoIndigoBorder),
+                                    NeoGradientCard(
+                                        style = NeoGradientCardStyle.PRIMARY_BLUE,
+                                        contentPadding = PaddingValues(12.dp),
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        Column(modifier = Modifier.padding(10.dp)) {
-                                            Text(
-                                                text = "Kartu Bank & Tunai",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = NeoIndigo,
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = if (amountsHidden) "Rp •••••" else formatRp(totalCardBalance),
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = NeoIndigoInk,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
+                                        Text(
+                                            text = "Kartu Bank & Tunai",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White.copy(alpha = 0.88f),
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = if (amountsHidden) "Rp •••••" else formatRp(totalCardBalance),
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = NeoVioletBg,
-                                        border = BorderStroke(1.dp, NeoVioletBorder),
+                                    NeoGradientCard(
+                                        style = NeoGradientCardStyle.VIOLET,
+                                        contentPadding = PaddingValues(12.dp),
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        Column(modifier = Modifier.padding(10.dp)) {
-                                            Text(
-                                                text = "Total Kantong (${pockets.size})",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = NeoViolet,
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = if (amountsHidden) "Rp •••••" else formatRp(totalPocketBalance),
-                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = NeoVioletInk,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
+                                        Text(
+                                            text = "Total Kantong (${pockets.size})",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White.copy(alpha = 0.88f),
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = if (amountsHidden) "Rp •••••" else formatRp(totalPocketBalance),
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                 }
 
@@ -535,11 +512,11 @@ fun FinanceScreen(
                                     LinearProgressIndicator(
                                         progress = { animatedExpenseRatio },
                                         color = NeoRed,
-                                        trackColor = NeoEmeraldBg,
+                                        trackColor = NeoEmerald,
                                         strokeCap = StrokeCap.Round,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(6.dp)
+                                            .height(7.dp)
                                             .clip(CircleShape),
                                     )
                                     Row(
@@ -638,33 +615,14 @@ fun FinanceScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Surface(
+                                NeoPrimaryButton(
+                                    text = "Kartu",
                                     onClick = { showNewCardSheet = true },
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shadowElevation = 2.dp,
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
-                                        .testTag("finance_add_card_button"),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Add,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Text(
-                                            text = "Kartu",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.onPrimary,
-                                        )
-                                    }
-                                }
+                                    leadingIcon = Icons.Rounded.Add,
+                                    size = NeoButtonSize.SMALL,
+                                    fillMaxWidth = false,
+                                    testTag = "finance_add_card_button",
+                                )
                             }
 
                             Row(
@@ -743,34 +701,14 @@ fun FinanceScreen(
                                     )
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Surface(
+                                    NeoOutlineButton(
+                                        text = "Kantong",
                                         onClick = { showNewPocketSheet = true },
-                                        shape = CircleShape,
-                                        color = neoSoftButtonColor(),
-                                        border = neoControlBorder(),
-                                        shadowElevation = 1.dp,
-                                        modifier = Modifier
-                                            .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
-                                            .testTag("finance_add_pocket_button"),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Add,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.size(14.dp),
-                                            )
-                                            Text(
-                                                text = "Kantong",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                        }
-                                    }
+                                        leadingIcon = Icons.Rounded.Add,
+                                        size = NeoButtonSize.SMALL,
+                                        fillMaxWidth = false,
+                                        testTag = "finance_add_pocket_button",
+                                    )
                                 }
                             }
 
@@ -860,12 +798,12 @@ fun FinanceScreen(
                                     }
                                 },
                                 singleLine = true,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                    focusedContainerColor = NeoSurface,
+                                    unfocusedContainerColor = NeoSurface,
+                                    focusedBorderColor = NeoPrimary,
+                                    unfocusedBorderColor = NeoInputBorder,
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1410,10 +1348,10 @@ fun FinanceScreen(
             isIncome -> NeoEmerald
             else -> NeoRed
         }
-        val txBg = when {
-            isTransfer -> neoSemanticBg(NeoVioletBg, NeoViolet)
-            isIncome -> neoSemanticBg(NeoEmeraldBg, NeoEmerald)
-            else -> neoSemanticBg(NeoRedBg, NeoRed)
+        val txBadgeVariant = when {
+            isTransfer -> NeoBadgeVariant.VIOLET
+            isIncome -> NeoBadgeVariant.SUCCESS
+            else -> NeoBadgeVariant.FAILED
         }
         val txPrefix = when {
             isTransfer -> "⇄"
@@ -1425,7 +1363,7 @@ fun FinanceScreen(
 
         ModalBottomSheet(
             onDismissRequest = { selectedDetailTx = null },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = NeoSurface,
         ) {
             Column(
                 modifier = Modifier
@@ -1440,17 +1378,10 @@ fun FinanceScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        color = txAccent,
-                        shape = CircleShape,
-                    ) {
-                        Text(
-                            text = tx.type,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        )
-                    }
+                    NeoSolidBadge(
+                        text = tx.type,
+                        variant = txBadgeVariant,
+                    )
                     Text(
                         text = tx.date,
                         style = MaterialTheme.typography.bodySmall,
@@ -1460,19 +1391,20 @@ fun FinanceScreen(
 
                 Text(
                     text = tx.title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    color = NeoHeadingText,
                 )
 
                 Text(
                     text = "$txPrefix ${formatIdr(tx.amount)}",
-                    style = MaterialTheme.typography.displaySmall,
+                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
                     color = txAccent,
                 )
 
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = neoSoftMutedColor(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = NeoSecondaryBackground,
+                    border = BorderStroke(1.dp, NeoBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -1518,57 +1450,28 @@ fun FinanceScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (!isTransfer) {
-                        Button(
+                        NeoPrimaryButton(
+                            text = "Edit",
                             onClick = {
                                 selectedDetailTx = null
                                 onEditTransaction(tx)
                             },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("sheet_edit_transaction_button"),
-                        ) {
-                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Edit")
-                        }
+                            leadingIcon = Icons.Outlined.Edit,
+                            modifier = Modifier.weight(1f),
+                            testTag = "sheet_edit_transaction_button",
+                        )
                     }
 
-                    Surface(
+                    NeoDangerButton(
+                        text = "Hapus",
                         onClick = {
                             selectedDetailTx = null
                             txToDelete = tx
                         },
-                        shape = RoundedCornerShape(16.dp),
-                        color = NeoRed,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                            .testTag("sheet_delete_transaction_button"),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.DeleteOutline,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Hapus",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color.White,
-                            )
-                        }
-                    }
+                        leadingIcon = Icons.Outlined.DeleteOutline,
+                        modifier = Modifier.weight(1f),
+                        testTag = "sheet_delete_transaction_button",
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -1630,23 +1533,16 @@ fun FinanceScreen(
 
     if (txToDelete != null) {
         val target = txToDelete!!
-        AlertDialog(
-            onDismissRequest = { txToDelete = null },
-            title = { Text("Hapus Transaksi?") },
-            text = { Text("${target.title} (${formatIdr(target.amount)}) akan dihapus dan saldo kartu/kantong akan disesuaikan kembali.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        txToDelete = null
-                        onDeleteTransaction(target)
-                    },
-                ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error)
-                }
+        NeoConfirmDialog(
+            title = "Hapus Transaksi?",
+            message = "${target.title} (${formatIdr(target.amount)}) akan dihapus dan saldo kartu/kantong akan disesuaikan kembali.",
+            confirmLabel = "Hapus",
+            isDanger = true,
+            onConfirm = {
+                txToDelete = null
+                onDeleteTransaction(target)
             },
-            dismissButton = {
-                TextButton(onClick = { txToDelete = null }) { Text("Batal") }
-            },
+            onDismiss = { txToDelete = null },
         )
     }
 }
@@ -1694,11 +1590,11 @@ private fun CategoryBreakdownSection(
                     LinearProgressIndicator(
                         progress = { animRatio },
                         color = accentColor,
-                        trackColor = neoSoftMutedColor(),
+                        trackColor = NeoSecondaryBackground,
                         strokeCap = StrokeCap.Round,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
+                            .height(7.dp)
                             .clip(CircleShape),
                     )
                 }
@@ -1847,7 +1743,7 @@ fun TransactionFormScreen(
                     ) {
                         StudioCatalogConstants.transactionTypes.forEach { option ->
                             val selected = option == type
-                            val activeColor = if (option == "Pemasukan") NeoEmerald else NeoRed
+                            val activeColor = if (option == "Pemasukan") NeoSuccessDark else NeoDangerDark
                             Surface(
                                 onClick = {
                                     if (type != option) {
@@ -1859,8 +1755,9 @@ fun TransactionFormScreen(
                                         }
                                     }
                                 },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) activeColor else neoSoftMutedColor(),
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (selected) activeColor else NeoSurface,
+                                border = if (selected) null else neoControlBorder(),
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -1874,14 +1771,14 @@ fun TransactionFormScreen(
                                     Icon(
                                         imageVector = if (option == "Pemasukan") Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
                                         contentDescription = null,
-                                        tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        tint = if (selected) Color.White else NeoHeadingText,
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = option,
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        color = if (selected) Color.White else NeoHeadingText,
                                     )
                                 }
                             }
@@ -2058,20 +1955,21 @@ fun TransactionFormScreen(
 
                 if (validationError != null) {
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(14.dp),
+                        color = NeoRed,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = validationError ?: "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White,
                             modifier = Modifier.padding(14.dp),
                         )
                     }
                 }
 
-                Button(
+                NeoPrimaryButton(
+                    text = if (isEditing) "Simpan Perubahan Transaksi" else "Simpan $type",
                     onClick = {
                         validationError = when {
                             title.isBlank() -> "Judul transaksi wajib diisi."
@@ -2102,29 +2000,9 @@ fun TransactionFormScreen(
                         }
                     },
                     enabled = !isSaving,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .testTag("save_transaction_button"),
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text(
-                            text = if (isEditing) "Simpan Perubahan Transaksi" else "Simpan $type",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        )
-                    }
-                }
+                    isLoading = isSaving,
+                    testTag = "save_transaction_button",
+                )
 
                 Spacer(modifier = Modifier.height(24.dp))
             }

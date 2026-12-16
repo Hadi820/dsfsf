@@ -26,19 +26,16 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,20 +56,27 @@ import com.example.data.model.StudioCatalogConstants
 import com.example.data.model.StudioPocket
 import com.example.data.model.StudioTransaction
 import com.example.data.model.formatRp
+import com.example.ui.components.NeoConfirmDialog
+import com.example.ui.components.NeoDangerButton
 import com.example.ui.components.NeoDropdownField
 import com.example.ui.components.NeoFilterChip
 import com.example.ui.components.NeoFormTextField
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoQuickAction
 import com.example.ui.components.NeoThreeActionRow
 import com.example.ui.components.StudioBankCardVisual
 import com.example.ui.components.pocketColorPair
 import com.example.ui.components.pocketIconForKey
+import com.example.ui.theme.NeoBorder
 import com.example.ui.theme.NeoEmerald
+import com.example.ui.theme.NeoHeadingText
+import com.example.ui.theme.NeoPrimary
 import com.example.ui.theme.NeoRed
+import com.example.ui.theme.NeoSecondaryBackground
+import com.example.ui.theme.NeoSurface
 import com.example.ui.theme.NeoViolet
 import com.example.ui.theme.neoControlBorder
 import com.example.ui.theme.neoDividerColor
-import com.example.ui.theme.neoSoftMutedColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -146,7 +150,8 @@ fun CardDetailSheet(
                         Surface(
                             onClick = { onOpenPocket(pocket) },
                             shape = RoundedCornerShape(14.dp),
-                            color = neoSoftMutedColor(),
+                            color = NeoSecondaryBackground,
+                            border = BorderStroke(1.dp, NeoBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
@@ -203,7 +208,8 @@ fun CardDetailSheet(
             if (cardTransactions.isEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = neoSoftMutedColor(),
+                    color = NeoSecondaryBackground,
+                    border = BorderStroke(1.dp, NeoBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
@@ -215,8 +221,9 @@ fun CardDetailSheet(
                 }
             } else {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = neoSoftMutedColor(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = NeoSecondaryBackground,
+                    border = BorderStroke(1.dp, NeoBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
@@ -266,46 +273,20 @@ fun CardDetailSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Button(
+                NeoPrimaryButton(
+                    text = "Edit Kartu",
                     onClick = { onEditCard(card) },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .testTag("card_sheet_edit_btn"),
-                ) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Edit Kartu")
-                }
-
-                Surface(
+                    leadingIcon = Icons.Outlined.Edit,
+                    modifier = Modifier.weight(1f),
+                    testTag = "card_sheet_edit_btn",
+                )
+                NeoDangerButton(
+                    text = "Hapus",
                     onClick = { confirmDelete = true },
-                    shape = RoundedCornerShape(16.dp),
-                    color = NeoRed,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .testTag("card_sheet_delete_btn"),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Hapus", style = MaterialTheme.typography.labelLarge, color = Color.White)
-                    }
-                }
+                    leadingIcon = Icons.Outlined.DeleteOutline,
+                    modifier = Modifier.weight(1f),
+                    testTag = "card_sheet_delete_btn",
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -313,23 +294,16 @@ fun CardDetailSheet(
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Hapus Kartu ${card.bankName}?") },
-            text = { Text("Kartu ini akan dihapus dari daftar Kartu Saya. Kantong terhubung tidak akan terhapus.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        onDeleteCard(card)
-                    },
-                ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error)
-                }
+        NeoConfirmDialog(
+            title = "Hapus Kartu ${card.bankName}?",
+            message = "Kartu ini akan dihapus dari daftar Kartu Saya. Kantong terhubung tidak akan terhapus.",
+            confirmLabel = "Hapus",
+            isDanger = true,
+            onConfirm = {
+                confirmDelete = false
+                onDeleteCard(card)
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Batal") }
-            },
+            onDismiss = { confirmDelete = false },
         )
     }
 }
@@ -453,7 +427,8 @@ fun CardFormSheet(
                 )
             }
 
-            Button(
+            NeoPrimaryButton(
+                text = if (isEditing) "Simpan Perubahan Kartu" else "Tambah Kartu",
                 onClick = {
                     if (bankName.isBlank()) {
                         errorMsg = "Nama Bank / Kas wajib diisi."
@@ -478,18 +453,9 @@ fun CardFormSheet(
                     }
                 },
                 enabled = !isSaving,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("save_card_button"),
-            ) {
-                Text(if (isEditing) "Simpan Perubahan Kartu" else "Tambah Kartu")
-            }
+                isLoading = isSaving,
+                testTag = "save_card_button",
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -563,8 +529,9 @@ fun PocketDetailSheet(
             }
 
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = neoSoftMutedColor(),
+                shape = RoundedCornerShape(14.dp),
+                color = NeoSecondaryBackground,
+                border = BorderStroke(1.dp, NeoBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -578,14 +545,14 @@ fun PocketDetailSheet(
                     )
                     Text(
                         text = if (amountsHidden) "Rp •••••••" else formatRp(pocket.balance),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                        color = NeoHeadingText,
                     )
                     if (pocket.targetAmount > 0L) {
                         LinearProgressIndicator(
                             progress = { ratio },
                             color = tintColor,
-                            trackColor = MaterialTheme.colorScheme.surface,
+                            trackColor = NeoBorder,
                             strokeCap = StrokeCap.Round,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -646,8 +613,9 @@ fun PocketDetailSheet(
                 )
             } else {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = neoSoftMutedColor(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = NeoSecondaryBackground,
+                    border = BorderStroke(1.dp, NeoBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
@@ -697,46 +665,20 @@ fun PocketDetailSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Button(
+                NeoPrimaryButton(
+                    text = "Edit Kantong",
                     onClick = { onEditPocket(pocket) },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .testTag("pocket_sheet_edit_btn"),
-                ) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Edit Kantong")
-                }
-
-                Surface(
+                    leadingIcon = Icons.Outlined.Edit,
+                    modifier = Modifier.weight(1f),
+                    testTag = "pocket_sheet_edit_btn",
+                )
+                NeoDangerButton(
+                    text = "Hapus",
                     onClick = { confirmDelete = true },
-                    shape = RoundedCornerShape(16.dp),
-                    color = NeoRed,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .testTag("pocket_sheet_delete_btn"),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Hapus", style = MaterialTheme.typography.labelLarge, color = Color.White)
-                    }
-                }
+                    leadingIcon = Icons.Outlined.DeleteOutline,
+                    modifier = Modifier.weight(1f),
+                    testTag = "pocket_sheet_delete_btn",
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -744,23 +686,16 @@ fun PocketDetailSheet(
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Hapus Kantong ${pocket.name}?") },
-            text = { Text("Kantong ini akan dihapus dari daftar Kantong Keuangan.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        onDeletePocket(pocket)
-                    },
-                ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error)
-                }
+        NeoConfirmDialog(
+            title = "Hapus Kantong ${pocket.name}?",
+            message = "Kantong ini akan dihapus dari daftar Kantong Keuangan.",
+            confirmLabel = "Hapus",
+            isDanger = true,
+            onConfirm = {
+                confirmDelete = false
+                onDeletePocket(pocket)
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Batal") }
-            },
+            onDismiss = { confirmDelete = false },
         )
     }
 }
@@ -877,8 +812,8 @@ fun PocketFormSheet(
                     val (bg, _) = pocketColorPair(colorKey)
                     Surface(
                         onClick = { iconKey = key },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (selected) bg else neoSoftMutedColor(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) bg else NeoSurface,
                         border = if (selected) null else neoControlBorder(),
                         modifier = Modifier.size(48.dp),
                     ) {
@@ -886,7 +821,7 @@ fun PocketFormSheet(
                             Icon(
                                 imageVector = pocketIconForKey(key),
                                 contentDescription = key,
-                                tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                tint = if (selected) Color.White else NeoHeadingText,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -927,7 +862,8 @@ fun PocketFormSheet(
                 )
             }
 
-            Button(
+            NeoPrimaryButton(
+                text = if (isEditing) "Simpan Perubahan Kantong" else "Buat Kantong",
                 onClick = {
                     if (name.isBlank()) {
                         errorMsg = "Nama kantong wajib diisi."
@@ -949,18 +885,9 @@ fun PocketFormSheet(
                     }
                 },
                 enabled = !isSaving,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("save_pocket_button"),
-            ) {
-                Text(if (isEditing) "Simpan Perubahan Kantong" else "Buat Kantong")
-            }
+                isLoading = isSaving,
+                testTag = "save_pocket_button",
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -1068,14 +995,14 @@ fun TransferFundsSheet(
                         toKey = tmp
                     },
                     shape = CircleShape,
-                    color = neoSoftMutedColor(),
-                    modifier = Modifier.size(42.dp),
+                    color = NeoPrimary,
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.SwapVert,
                             contentDescription = "Tukar sumber dan tujuan",
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = Color.White,
                         )
                     }
                 }
@@ -1138,7 +1065,8 @@ fun TransferFundsSheet(
                 )
             }
 
-            Button(
+            NeoPrimaryButton(
+                text = "Konfirmasi Pemindahan Dana",
                 onClick = {
                     when {
                         fromEndpoint == null || toEndpoint == null -> errorMsg = "Pilih sumber dan tujuan dana."
@@ -1160,18 +1088,9 @@ fun TransferFundsSheet(
                     }
                 },
                 enabled = !isSaving,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("confirm_transfer_button"),
-            ) {
-                Text("Konfirmasi Pemindahan Dana")
-            }
+                isLoading = isSaving,
+                testTag = "confirm_transfer_button",
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }

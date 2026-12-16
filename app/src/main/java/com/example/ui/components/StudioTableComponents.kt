@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -15,9 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -30,7 +32,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,12 +50,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.NeoIndigo
-import com.example.ui.theme.NeoIndigoBg
-import com.example.ui.theme.NeoRed
-import com.example.ui.theme.neoControlBorder
-import com.example.ui.theme.neoDividerColor
-import com.example.ui.theme.neoSoftMutedColor
+import com.example.ui.theme.NeoBorder
+import com.example.ui.theme.NeoDanger
+import com.example.ui.theme.NeoHeadingText
+import com.example.ui.theme.NeoMutedText
+import com.example.ui.theme.NeoPrimary
+import com.example.ui.theme.NeoPrimaryText
+import com.example.ui.theme.NeoSecondaryBackground
+import com.example.ui.theme.NeoSecondaryText
+import com.example.ui.theme.NeoSurface
+import com.example.ui.theme.NeoTableHeaderBg
+import com.example.ui.theme.NeoTableHeaderText
+import com.example.ui.theme.PrimaryBlueGradient
+import kotlin.math.ceil
 
 data class NeoTableColumn<T>(
     val header: String,
@@ -73,9 +85,9 @@ fun NeoViewModeToggle(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = CircleShape,
-        color = neoSoftMutedColor(),
-        border = neoControlBorder(),
+        shape = RoundedCornerShape(10.dp),
+        color = NeoSecondaryBackground,
+        border = BorderStroke(1.dp, NeoBorder),
         modifier = modifier,
     ) {
         Row(
@@ -88,31 +100,35 @@ fun NeoViewModeToggle(
                 Triple(true, tableLabel, Icons.Rounded.TableChart),
             ).forEach { (tableMode, label, icon) ->
                 val selected = isTableView == tableMode
-                Surface(
-                    onClick = { onToggle(tableMode) },
-                    shape = CircleShape,
-                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                val pillShape = RoundedCornerShape(8.dp)
+                Box(
                     modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 34.dp)
+                        .clip(pillShape)
+                        .background(
+                            brush = if (selected) PrimaryBlueGradient else SolidColor(Color.Transparent),
+                        )
+                        .clickable { onToggle(tableMode) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                         .testTag("${testTagPrefix}_${if (tableMode) "table" else "list"}_toggle"),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = label,
-                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp),
+                            tint = if (selected) Color.White else NeoSecondaryText,
+                            modifier = Modifier.size(15.dp),
                         )
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                             ),
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (selected) Color.White else NeoSecondaryText,
                             maxLines = 1,
                         )
                     }
@@ -152,7 +168,7 @@ fun NeoDropdownFilterChip(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = NeoSurface,
         ) {
             options.forEach { option ->
                 val isSelected = option == selectedValue
@@ -167,14 +183,14 @@ fun NeoDropdownFilterChip(
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 ),
-                                color = if (isSelected) NeoIndigo else MaterialTheme.colorScheme.onSurface,
+                                color = if (isSelected) NeoPrimary else NeoPrimaryText,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             if (isSelected) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = null,
-                                    tint = NeoIndigo,
+                                    tint = NeoPrimary,
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
@@ -199,16 +215,15 @@ fun NeoResetFilterChip(
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(CircleShape)
+            .clip(RoundedCornerShape(9.dp))
             .clickable(onClick = onClick)
             .testTag(testTag),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = CircleShape,
-            color = NeoRed.copy(alpha = 0.12f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, NeoRed.copy(alpha = 0.45f)),
-            modifier = Modifier.height(31.dp),
+            shape = RoundedCornerShape(9.dp),
+            color = NeoDanger,
+            modifier = Modifier.height(34.dp),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp),
@@ -218,13 +233,13 @@ fun NeoResetFilterChip(
                 Icon(
                     imageVector = Icons.Rounded.RestartAlt,
                     contentDescription = "Reset filter",
-                    tint = NeoRed,
-                    modifier = Modifier.size(14.dp),
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp),
                 )
                 Text(
                     text = "Reset",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = NeoRed,
+                    color = Color.White,
                     maxLines = 1,
                 )
             }
@@ -242,21 +257,30 @@ fun <T> NeoDataTableCard(
     modifier: Modifier = Modifier,
 ) {
     val horizontalScrollState = rememberScrollState()
-    val zebraBg = neoSoftMutedColor().copy(alpha = 0.52f)
-    val headerBg = NeoIndigoBg
+    val pageSize = 10
+    val totalPages = ceil(items.size / pageSize.toDouble()).toInt().coerceAtLeast(1)
+    var currentPage by remember { mutableIntStateOf(0) }
+    LaunchedEffect(items.size) {
+        if (currentPage >= totalPages) currentPage = 0
+    }
+    val pageStart = currentPage * pageSize
+    val visibleItems = remember(items, currentPage) {
+        items.drop(pageStart).take(pageSize)
+    }
 
     NeoGroupedCard(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .background(NeoSurface)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = "$tableTitle · ${items.size} baris · ${columns.size} kolom",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = NeoHeadingText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -265,81 +289,75 @@ fun <T> NeoDataTableCard(
             Text(
                 text = "Geser samping →",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = NeoIndigo,
+                color = NeoPrimary,
             )
         }
 
-        HorizontalDivider(color = neoDividerColor())
+        HorizontalDivider(color = NeoBorder)
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(horizontalScrollState),
         ) {
-            // Sticky Header Row
+            // Table Header (#F5F7FC background, #334155 text, weight 600)
             Row(
                 modifier = Modifier
-                    .background(headerBg)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .background(NeoTableHeaderBg)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "#",
-                    style = MaterialTheme.typography.labelSmall.copy(
+                    style = MaterialTheme.typography.labelMedium.copy(
                         fontFamily = JetBrainsMono,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = NeoTableHeaderText,
                     modifier = Modifier.width(34.dp),
                 )
                 columns.forEach { col ->
                     Text(
                         text = col.header,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = NeoTableHeaderText,
                         textAlign = if (col.alignEnd) TextAlign.End else TextAlign.Start,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .width(col.width)
-                            .padding(horizontal = 6.dp),
+                            .padding(horizontal = 8.dp),
                     )
                 }
             }
 
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outline,
-            )
+            HorizontalDivider(thickness = 1.dp, color = NeoBorder)
 
-            // Data Rows
-            items.forEachIndexed { idx, item ->
-                val rowBg = if (idx % 2 == 1) zebraBg else MaterialTheme.colorScheme.surface
+            // Data Rows (#FFFFFF background, #26334D text, #E1E6F0 bottom border)
+            visibleItems.forEachIndexed { localIdx, item ->
+                val globalIdx = pageStart + localIdx
+                val rowBg = if (localIdx % 2 == 1) NeoSecondaryBackground.copy(alpha = 0.55f) else NeoSurface
                 Row(
                     modifier = Modifier
                         .background(rowBg)
                         .defaultMinSize(minHeight = 48.dp)
                         .clickable { onRowClick(item) }
-                        .padding(horizontal = 12.dp, vertical = 9.dp)
-                        .testTag("${testTagPrefix}_table_row_$idx"),
+                        .padding(horizontal = 14.dp, vertical = 11.dp)
+                        .testTag("${testTagPrefix}_table_row_$globalIdx"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "${idx + 1}",
+                        text = "${globalIdx + 1}",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMono),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = NeoSecondaryText,
                         modifier = Modifier.width(34.dp),
                     )
                     columns.forEach { col ->
                         val rawValue = col.value(item).trim().ifBlank { "-" }
                         val resolvedColor = col.accentColor?.invoke(item)
-                            ?: if (rawValue == "-") {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        val baseStyle = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = if (col.isMono) JetBrainsMono else MaterialTheme.typography.bodySmall.fontFamily,
+                            ?: if (rawValue == "-") NeoMutedText else NeoPrimaryText
+                        val baseStyle = MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = if (col.isMono) JetBrainsMono else MaterialTheme.typography.bodyMedium.fontFamily,
                             fontWeight = if (col.isBold) FontWeight.SemiBold else FontWeight.Normal,
                         )
                         Text(
@@ -351,12 +369,87 @@ fun <T> NeoDataTableCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .width(col.width)
-                                .padding(horizontal = 6.dp),
+                                .padding(horizontal = 8.dp),
                         )
                     }
                 }
-                if (idx < items.lastIndex) {
-                    HorizontalDivider(color = neoDividerColor())
+                if (localIdx < visibleItems.lastIndex) {
+                    HorizontalDivider(color = NeoBorder)
+                }
+            }
+        }
+
+        if (totalPages > 1) {
+            HorizontalDivider(color = NeoBorder)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(NeoSurface)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Halaman ${currentPage + 1} dari $totalPages",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NeoSecondaryText,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        onClick = { if (currentPage > 0) currentPage -= 1 },
+                        enabled = currentPage > 0,
+                        shape = RoundedCornerShape(8.dp),
+                        color = NeoSurface,
+                        border = BorderStroke(1.dp, NeoBorder),
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                contentDescription = "Halaman sebelumnya",
+                                tint = if (currentPage > 0) NeoPrimary else NeoMutedText,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    for (p in 0 until totalPages) {
+                        val isActivePage = p == currentPage
+                        Surface(
+                            onClick = { currentPage = p },
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isActivePage) NeoPrimary else NeoSurface,
+                            border = BorderStroke(1.dp, if (isActivePage) NeoPrimary else NeoBorder),
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "${p + 1}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isActivePage) Color.White else NeoPrimaryText,
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        onClick = { if (currentPage < totalPages - 1) currentPage += 1 },
+                        enabled = currentPage < totalPages - 1,
+                        shape = RoundedCornerShape(8.dp),
+                        color = NeoSurface,
+                        border = BorderStroke(1.dp, NeoBorder),
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = "Halaman berikutnya",
+                                tint = if (currentPage < totalPages - 1) NeoPrimary else NeoMutedText,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                 }
             }
         }

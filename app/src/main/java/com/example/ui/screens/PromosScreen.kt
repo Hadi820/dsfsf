@@ -28,8 +28,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,19 +51,24 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.StudioPromo
 import com.example.data.model.formatIdr
+import com.example.ui.components.NeoButtonSize
 import com.example.ui.components.NeoEmptyStateCard
 import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoFullWidthSoftButton
 import com.example.ui.components.NeoGroupedCard
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoSectionHeader
 import com.example.ui.components.NeoShowcaseCard
 import com.example.ui.components.NeoSubScreenTopBar
 import com.example.ui.components.StatusPillChip
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.NeoBorder
+import com.example.ui.theme.NeoDanger
 import com.example.ui.theme.NeoEmerald
+import com.example.ui.theme.NeoHeadingText
+import com.example.ui.theme.NeoSecondaryBackground
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
-import com.example.ui.theme.neoSoftMutedColor
 import com.example.ui.viewmodel.UiState
 
 @Composable
@@ -178,16 +181,17 @@ fun PromosScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Surface(
-                                                color = neoSoftMutedColor(),
-                                                shape = RoundedCornerShape(10.dp),
+                                                color = NeoSecondaryBackground,
+                                                border = BorderStroke(1.dp, NeoBorder),
+                                                shape = RoundedCornerShape(8.dp),
                                             ) {
                                                 Text(
                                                     text = promo.code,
                                                     style = MaterialTheme.typography.titleSmall.copy(
                                                         fontFamily = JetBrainsMono,
-                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontWeight = FontWeight.Bold,
                                                     ),
-                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    color = NeoHeadingText,
                                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                                 )
                                             }
@@ -396,20 +400,26 @@ fun PromoFormScreen(
 
                 if (validationError != null) {
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(14.dp),
+                        color = NeoDanger,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = validationError ?: "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = Color.White,
                             modifier = Modifier.padding(14.dp),
                         )
                     }
                 }
 
-                Button(
+                NeoPrimaryButton(
+                    text = if (isEditing) "Simpan Perubahan Promo" else "Simpan Promo",
+                    size = NeoButtonSize.LARGE,
+                    enabled = !isSaving,
+                    isLoading = isSaving,
+                    fillMaxWidth = true,
+                    testTag = "save_promo_button",
                     onClick = {
                         validationError = when {
                             code.isBlank() -> "Kode promo wajib diisi."
@@ -431,30 +441,7 @@ fun PromoFormScreen(
                             )
                         }
                     },
-                    enabled = !isSaving,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .testTag("save_promo_button"),
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text(
-                            text = if (isEditing) "Simpan Perubahan Promo" else "Simpan Promo",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        )
-                    }
-                }
+                )
             }
         }
     }

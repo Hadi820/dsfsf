@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
@@ -44,9 +46,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -54,12 +53,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +79,11 @@ import com.example.data.model.StudioCatalogConstants
 import com.example.data.model.StudioLead
 import com.example.data.model.StudioProfile
 import com.example.data.model.buildPublicInquiryLink
+import com.example.data.model.formatIdr
+import com.example.data.model.formatRp
+import com.example.data.model.normalizeWhatsappNumber
+import com.example.ui.components.NeoButtonSize
+import com.example.ui.components.NeoConfirmDialog
 import com.example.ui.components.NeoDataTableCard
 import com.example.ui.components.NeoDateField
 import com.example.ui.components.NeoDropdownField
@@ -91,22 +93,29 @@ import com.example.ui.components.NeoFilterChip
 import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoGroupedCard
 import com.example.ui.components.NeoListRowItem
+import com.example.ui.components.NeoOutlineButton
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoResetFilterChip
+import com.example.ui.components.NeoSecondaryButton
 import com.example.ui.components.NeoSubScreenTopBar
 import com.example.ui.components.NeoTableColumn
 import com.example.ui.components.NeoTopGreetingHeader
 import com.example.ui.components.NeoViewModeToggle
 import com.example.ui.components.StatusPillChip
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.NeoAmber
+import com.example.ui.theme.NeoBorder
+import com.example.ui.theme.NeoDanger
 import com.example.ui.theme.NeoEmerald
+import com.example.ui.theme.NeoInputBorder
+import com.example.ui.theme.NeoPrimary
 import com.example.ui.theme.NeoRed
+import com.example.ui.theme.NeoSecondary
+import com.example.ui.theme.NeoSecondaryBackground
+import com.example.ui.theme.NeoSurface
 import com.example.ui.theme.NeoViolet
-import com.example.ui.theme.NeoVioletBg
+import com.example.ui.theme.NeoWarningDark
 import com.example.ui.theme.neoControlBorder
 import com.example.ui.theme.neoDividerColor
-import com.example.ui.theme.neoSoftButtonColor
-import com.example.ui.theme.neoSoftMutedColor
 import com.example.ui.viewmodel.UiState
 
 @Composable
@@ -237,12 +246,12 @@ fun LeadsListScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(9.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        focusedContainerColor = NeoSurface,
+                        unfocusedContainerColor = NeoSurface,
+                        focusedBorderColor = NeoPrimary,
+                        unfocusedBorderColor = NeoInputBorder,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -286,67 +295,30 @@ fun LeadsListScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Button(
+                        NeoPrimaryButton(
+                            text = "Tambah Inquiry",
+                            leadingIcon = Icons.Rounded.Add,
+                            size = NeoButtonSize.LARGE,
+                            fillMaxWidth = true,
+                            testTag = "add_lead_button",
+                            modifier = Modifier.weight(1f),
                             onClick = onAddLeadClick,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("add_lead_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Tambah Inquiry",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                maxLines = 1,
-                            )
-                        }
+                        )
 
-                        Surface(
+                        NeoOutlineButton(
+                            text = "Form Publik",
+                            leadingIcon = Icons.Outlined.OpenInNew,
+                            size = NeoButtonSize.LARGE,
+                            fillMaxWidth = true,
+                            testTag = "open_public_inquiry_form_button",
+                            modifier = Modifier.weight(1f),
                             onClick = onOpenPublicForm,
-                            shape = RoundedCornerShape(14.dp),
-                            color = neoSoftButtonColor(),
-                            border = neoControlBorder(),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("open_public_inquiry_form_button"),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.OpenInNew,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Form Publik",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
+                        )
 
                         Surface(
                             onClick = { onOpenShareTemplates(null) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = NeoVioletBg,
+                            shape = RoundedCornerShape(10.dp),
+                            color = NeoSecondary,
                             modifier = Modifier
                                 .size(48.dp)
                                 .testTag("leads_chat_templates_button"),
@@ -355,7 +327,7 @@ fun LeadsListScreen(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.Chat,
                                     contentDescription = "Chat Template",
-                                    tint = NeoViolet,
+                                    tint = Color.White,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
@@ -590,10 +562,18 @@ fun LeadsListScreen(
                                             "Deal" -> NeoEmerald
                                             "Penawaran", "Survey / Meet" -> NeoViolet
                                             "Batal" -> NeoRed
-                                            else -> NeoAmber
+                                            else -> NeoWarningDark
                                         }
                                     },
                                     value = { it.stage },
+                                ),
+                                NeoTableColumn(
+                                    header = "Estimasi Budget",
+                                    width = 138.dp,
+                                    isMono = true,
+                                    value = { lead ->
+                                        if (lead.estimatedBudget > 0L) formatIdr(lead.estimatedBudget) else "-"
+                                    },
                                 ),
                                 NeoTableColumn(
                                     header = "Catatan",
@@ -616,7 +596,12 @@ fun LeadsListScreen(
                                     "Deal" -> NeoEmerald to Color.White
                                     "Penawaran", "Survey / Meet" -> NeoViolet to Color.White
                                     "Batal" -> NeoRed to Color.White
-                                    else -> NeoAmber to Color.White
+                                    else -> NeoWarningDark to Color.White
+                                }
+                                val budgetText = if (lead.estimatedBudget > 0L && !amountsHidden) {
+                                    "Budget ${formatRp(lead.estimatedBudget)}"
+                                } else {
+                                    ""
                                 }
                                 NeoListRowItem(
                                     icon = Icons.Outlined.Person,
@@ -624,7 +609,7 @@ fun LeadsListScreen(
                                     iconBg = iconBg,
                                     title = lead.name,
                                     badgeText = lead.source,
-                                    subtitle = listOf(lead.eventType, lead.city.ifBlank { lead.phone })
+                                    subtitle = listOf(lead.eventType, lead.city.ifBlank { lead.phone }, budgetText)
                                         .filter { it.isNotBlank() }
                                         .joinToString(" · "),
                                     trailingAmount = lead.estimatedDate.ifBlank { null },
@@ -661,6 +646,7 @@ fun LeadDetailScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     val brandTitle = profile.publicFormBrand.ifBlank { profile.studioName }.uppercase()
     var showStageSheet by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -744,59 +730,72 @@ fun LeadDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Button(
+                            NeoPrimaryButton(
+                                text = "Buat Pesanan",
+                                leadingIcon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                                size = NeoButtonSize.MEDIUM,
+                                fillMaxWidth = true,
+                                testTag = "lead_convert_action",
+                                modifier = Modifier.weight(1f),
                                 onClick = { onConvertToOrder(lead) },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(46.dp)
-                                    .testTag("lead_convert_action"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Buat Pesanan",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    maxLines = 1,
-                                )
-                            }
+                            )
 
-                            OutlinedButton(
+                            NeoSecondaryButton(
+                                text = "Kirim Chat",
+                                leadingIcon = Icons.AutoMirrored.Rounded.Chat,
+                                size = NeoButtonSize.MEDIUM,
+                                fillMaxWidth = true,
+                                testTag = "lead_send_chat_template_action",
+                                modifier = Modifier.weight(1f),
                                 onClick = { onOpenShareTemplate(lead) },
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            )
+                        }
+
+                        if (lead.phone.isNotBlank()) {
+                            Surface(
+                                onClick = {
+                                    val wa = normalizeWhatsappNumber(lead.phone)
+                                    if (wa.isNotBlank()) {
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$wa"))
+                                            )
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = NeoEmerald,
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .height(46.dp)
-                                    .testTag("lead_send_chat_template_action"),
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("lead_whatsapp_action"),
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Chat,
-                                    contentDescription = null,
-                                    tint = NeoViolet,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Kirim Chat",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Call,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Hubungi via WhatsApp",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = Color.White,
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                // Clean 7-Field Inquiry Card
+                // Clean Inquiry Detail Card
                 NeoGroupedCard {
                     MinimalInquiryFieldRow(label = "Nama", value = lead.name)
                     MinimalRowDivider()
@@ -809,6 +808,11 @@ fun LeadDetailScreen(
                     MinimalInquiryFieldRow(label = "Lokasi Acara", value = lead.city.ifBlank { "-" })
                     MinimalRowDivider()
                     MinimalInquiryFieldRow(label = "Tanggal Acara", value = lead.estimatedDate.ifBlank { "-" })
+                    MinimalRowDivider()
+                    MinimalInquiryFieldRow(
+                        label = "Estimasi Budget",
+                        value = if (lead.estimatedBudget > 0L) formatIdr(lead.estimatedBudget) else "Belum diisi",
+                    )
                     MinimalRowDivider()
                     MinimalInquiryFieldRow(label = "Catatan", value = lead.notes.ifBlank { "-" })
                 }
@@ -842,8 +846,9 @@ fun LeadDetailScreen(
                             onChangeStage(stage)
                             showStageSheet = false
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primary else neoSoftMutedColor(),
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) NeoPrimary else NeoSecondaryBackground,
+                        border = if (selected) null else BorderStroke(1.dp, NeoBorder),
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
@@ -858,13 +863,13 @@ fun LeadDetailScreen(
                             Text(
                                 text = stage,
                                 style = MaterialTheme.typography.titleSmall,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                             )
                             if (selected) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    tint = Color.White,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
@@ -877,23 +882,16 @@ fun LeadDetailScreen(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Hapus Inquiry?") },
-            text = { Text("Data inquiry ${lead.name} akan dihapus.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteDialog = false
-                        onDeleteLead(lead)
-                    },
-                ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error)
-                }
+        NeoConfirmDialog(
+            title = "Hapus Inquiry?",
+            message = "Data inquiry ${lead.name} akan dihapus.",
+            confirmLabel = "Hapus",
+            isDanger = true,
+            onConfirm = {
+                showDeleteDialog = false
+                onDeleteLead(lead)
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Batal") }
-            },
+            onDismiss = { showDeleteDialog = false },
         )
     }
 }
@@ -1036,12 +1034,12 @@ fun InquiryFormFieldsCard(
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(9.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = neoSoftMutedColor(),
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        focusedContainerColor = NeoSurface,
+                        unfocusedContainerColor = NeoSurface,
+                        focusedBorderColor = NeoPrimary,
+                        unfocusedBorderColor = NeoInputBorder,
                     ),
                     textStyle = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
@@ -1130,6 +1128,11 @@ fun LeadFormScreen(
     var eventType by remember(initialLead) { mutableStateOf(initialLead?.eventType?.ifBlank { "Wedding" } ?: "Wedding") }
     var estimatedDate by remember(initialLead) { mutableStateOf(initialLead?.estimatedDate ?: "") }
     var city by remember(initialLead) { mutableStateOf(initialLead?.city ?: "") }
+    var estimatedBudgetText by remember(initialLead) {
+        mutableStateOf(
+            if ((initialLead?.estimatedBudget ?: 0L) > 0L) initialLead!!.estimatedBudget.toString() else ""
+        )
+    }
     var notes by remember(initialLead) { mutableStateOf(initialLead?.notes ?: "") }
     var validationError by remember { mutableStateOf<String?>(null) }
 
@@ -1179,22 +1182,64 @@ fun LeadFormScreen(
                     onNotesChange = { notes = it },
                 )
 
+                NeoGroupedCard {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        NeoFormTextField(
+                            label = "Estimasi Budget Klien (Opsional, Rp)",
+                            value = estimatedBudgetText,
+                            onValueChange = { raw -> estimatedBudgetText = raw.filter { it.isDigit() } },
+                            placeholder = "Contoh: 10000000",
+                            keyboardType = KeyboardType.Number,
+                            testTag = "lead_budget_input",
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(
+                                "5 Jt" to 5_000_000L,
+                                "10 Jt" to 10_000_000L,
+                                "15 Jt" to 15_000_000L,
+                                "25 Jt" to 25_000_000L,
+                            ).forEach { (label, presetValue) ->
+                                NeoFilterChip(
+                                    label = label,
+                                    selected = estimatedBudgetText.toLongOrNull() == presetValue,
+                                    onClick = { estimatedBudgetText = presetValue.toString() },
+                                    testTag = "lead_budget_preset_$presetValue",
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (validationError != null) {
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(14.dp),
+                        color = NeoDanger,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = validationError ?: "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = Color.White,
                             modifier = Modifier.padding(14.dp),
                         )
                     }
                 }
 
-                Button(
+                NeoPrimaryButton(
+                    text = if (isEditing) "Simpan Perubahan" else "Simpan Inquiry",
+                    size = NeoButtonSize.LARGE,
+                    enabled = !isSaving,
+                    isLoading = isSaving,
+                    fillMaxWidth = true,
+                    testTag = "save_lead_button",
                     onClick = {
                         validationError = when {
                             name.isBlank() -> "Nama wajib diisi."
@@ -1219,6 +1264,9 @@ fun LeadFormScreen(
                                     eventType = eventType,
                                     estimatedDate = estimatedDate.trim(),
                                     city = city.trim(),
+                                    estimatedBudget = estimatedBudgetText.filter { it.isDigit() }.toLongOrNull() ?: 0L,
+                                    interestedPackage = initialLead?.interestedPackage ?: "",
+                                    followUpDate = initialLead?.followUpDate ?: "",
                                     notes = notes.trim(),
                                     createdAt = initialLead?.createdAt ?: System.currentTimeMillis(),
                                     updatedAt = initialLead?.updatedAt ?: System.currentTimeMillis(),
@@ -1226,30 +1274,7 @@ fun LeadFormScreen(
                             )
                         }
                     },
-                    enabled = !isSaving,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("save_lead_button"),
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text(
-                            text = if (isEditing) "Simpan Perubahan" else "Simpan Inquiry",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        )
-                    }
-                }
+                )
 
                 Spacer(modifier = Modifier.height(20.dp))
             }

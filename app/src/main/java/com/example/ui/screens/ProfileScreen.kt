@@ -41,9 +41,6 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,7 +50,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,32 +69,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.StudioProfile
+import com.example.ui.components.NeoBadgeVariant
+import com.example.ui.components.NeoButtonSize
+import com.example.ui.components.NeoConfirmDialog
 import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoGroupedCard
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoQuickAction
 import com.example.ui.components.NeoSectionHeader
+import com.example.ui.components.NeoSolidBadge
 import com.example.ui.components.NeoSubScreenTopBar
 import com.example.ui.components.NeoThreeActionRow
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.NeoAmber
 import com.example.ui.theme.NeoBlue
+import com.example.ui.theme.NeoBorder
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoEmeraldBg
-import com.example.ui.theme.NeoEmeraldBorder
-import com.example.ui.theme.NeoEmeraldInk
 import com.example.ui.theme.NeoIndigo
-import com.example.ui.theme.NeoIndigoBg
-import com.example.ui.theme.NeoIndigoBorder
 import com.example.ui.theme.NeoMetallicInkPrimary
 import com.example.ui.theme.NeoMetallicInkSecondary
+import com.example.ui.theme.NeoPrimary
+import com.example.ui.theme.NeoSecondaryBackground
 import com.example.ui.theme.NeoViolet
+import com.example.ui.theme.NeoWarningDark
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
-import com.example.ui.theme.neoControlBorder
 import com.example.ui.theme.neoDividerColor
-import com.example.ui.theme.neoSoftBorderColorFor
-import com.example.ui.theme.neoSoftMutedColor
-import com.example.ui.theme.neoSoftTintFor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -225,14 +221,13 @@ fun ProfileScreen(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(CircleShape)
-                                    .background(NeoIndigoBg)
-                                    .border(1.dp, NeoIndigoBorder, CircleShape),
+                                    .background(NeoPrimary),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = initials,
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = NeoIndigo,
+                                    color = Color.White,
                                 )
                             }
                             Spacer(modifier = Modifier.width(14.dp))
@@ -252,26 +247,18 @@ fun ProfileScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Surface(
-                                    color = NeoEmeraldBg,
-                                    border = BorderStroke(1.dp, NeoEmeraldBorder),
-                                    shape = CircleShape,
-                                ) {
-                                    Text(
-                                        text = "Mode Data Mock Lokal",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = NeoEmeraldInk,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                                    )
-                                }
+                                NeoSolidBadge(
+                                    text = "Penyimpanan Lokal Aktif",
+                                    variant = NeoBadgeVariant.SUCCESS,
+                                )
                             }
                         }
 
                         // 4-Stat Studio Summary Strip
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = neoSoftMutedColor(),
-                            border = neoControlBorder(),
+                            color = NeoSecondaryBackground,
+                            border = BorderStroke(1.dp, NeoBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
@@ -350,7 +337,7 @@ fun ProfileScreen(
                         ProfileDivider()
                         ProfileSettingRow(
                             icon = Icons.Outlined.LocationOn,
-                            iconBg = NeoAmber,
+                            iconBg = NeoWarningDark,
                             title = "Alamat Studio (${profile.city})",
                             subtitle = profile.address,
                             onClick = { showEditProfileSheet = true },
@@ -377,14 +364,13 @@ fun ProfileScreen(
                                 modifier = Modifier
                                     .size(34.dp)
                                     .clip(RoundedCornerShape(9.dp))
-                                    .background(NeoIndigoBg)
-                                    .border(1.dp, NeoIndigoBorder, RoundedCornerShape(9.dp)),
+                                    .background(NeoPrimary),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.VisibilityOff,
                                     contentDescription = null,
-                                    tint = NeoIndigo,
+                                    tint = Color.White,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
@@ -456,9 +442,9 @@ fun ProfileScreen(
                         ProfileDivider()
                         ProfileSettingRow(
                             icon = Icons.Rounded.Refresh,
-                            iconBg = NeoAmber,
-                            title = "Reset Data Mock Awal",
-                            subtitle = "Muat ulang pesanan, leads, klien, paket, transaksi, dan promo contoh",
+                            iconBg = NeoWarningDark,
+                            title = "Reset Data Contoh Awal",
+                            subtitle = "Kembalikan data lokal ke template awal studio",
                             onClick = { showResetDialog = true },
                         )
                     }
@@ -570,7 +556,8 @@ fun ProfileScreen(
                     testTag = "profile_terms_input",
                 )
 
-                Button(
+                NeoPrimaryButton(
+                    text = if (isSaving) "Menyimpan..." else "Simpan Profil",
                     onClick = {
                         onSaveProfile(
                             profile.copy(
@@ -590,18 +577,10 @@ fun ProfileScreen(
                         showEditProfileSheet = false
                     },
                     enabled = !isSaving && studioName.isNotBlank() && ownerName.isNotBlank(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("save_profile_button"),
-                ) {
-                    Text("Simpan Profil")
-                }
+                    isLoading = isSaving,
+                    size = NeoButtonSize.LARGE,
+                    testTag = "save_profile_button",
+                )
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
@@ -652,7 +631,8 @@ fun ProfileScreen(
                     testTag = "profile_dp_percent_input",
                 )
 
-                Button(
+                NeoPrimaryButton(
+                    text = if (isSaving) "Menyimpan..." else "Simpan Pengaturan",
                     onClick = {
                         val dpPct = (dpPercentText.toIntOrNull() ?: 50).coerceIn(10, 100)
                         onSaveProfile(
@@ -666,41 +646,26 @@ fun ProfileScreen(
                         showEditBankSheet = false
                     },
                     enabled = !isSaving,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("save_bank_button"),
-                ) {
-                    Text("Simpan Pengaturan")
-                }
+                    isLoading = isSaving,
+                    size = NeoButtonSize.LARGE,
+                    testTag = "save_bank_button",
+                )
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
 
     if (showResetDialog) {
-        AlertDialog(
-            onDismissRequest = { showResetDialog = false },
-            title = { Text("Reset Data Mock?") },
-            text = { Text("Semua data pesanan, leads, klien, paket, transaksi, dan promo akan dikembalikan ke contoh awal.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showResetDialog = false
-                        onResetMockData()
-                    },
-                ) {
-                    Text("Reset", color = MaterialTheme.colorScheme.error)
-                }
+        NeoConfirmDialog(
+            title = "Reset Data Mock?",
+            message = "Semua data pesanan, leads, klien, paket, transaksi, dan promo akan dikembalikan ke contoh awal.",
+            confirmLabel = "Reset",
+            isDanger = true,
+            onConfirm = {
+                showResetDialog = false
+                onResetMockData()
             },
-            dismissButton = {
-                TextButton(onClick = { showResetDialog = false }) { Text("Batal") }
-            },
+            onDismiss = { showResetDialog = false },
         )
     }
 }
@@ -748,14 +713,13 @@ private fun ProfileSettingRow(
             modifier = Modifier
                 .size(34.dp)
                 .clip(RoundedCornerShape(9.dp))
-                .background(neoSoftTintFor(iconBg))
-                .border(1.dp, neoSoftBorderColorFor(iconBg), RoundedCornerShape(9.dp)),
+                .background(iconBg),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = iconBg,
+                tint = Color.White,
                 modifier = Modifier.size(18.dp),
             )
         }

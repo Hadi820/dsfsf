@@ -52,9 +52,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -66,7 +63,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +88,9 @@ import com.example.data.model.StudioProfile
 import com.example.data.model.buildPublicPackagesLink
 import com.example.data.model.formatIdr
 import com.example.data.model.formatRp
+import com.example.ui.components.NeoBadgeVariant
+import com.example.ui.components.NeoButtonSize
+import com.example.ui.components.NeoConfirmDialog
 import com.example.ui.components.NeoDataTableCard
 import com.example.ui.components.NeoDropdownField
 import com.example.ui.components.NeoDropdownFilterChip
@@ -100,10 +99,13 @@ import com.example.ui.components.NeoFilterChip
 import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoFullWidthSoftButton
 import com.example.ui.components.NeoGroupedCard
+import com.example.ui.components.NeoOutlineButton
 import com.example.ui.components.NeoPhotoPickerField
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoQuickAction
 import com.example.ui.components.NeoResetFilterChip
 import com.example.ui.components.NeoSectionHeader
+import com.example.ui.components.NeoSolidBadge
 import com.example.ui.components.NeoSubScreenTopBar
 import com.example.ui.components.NeoTableColumn
 import com.example.ui.components.NeoThreeActionRow
@@ -113,23 +115,25 @@ import com.example.ui.components.PackageCoverImage
 import com.example.ui.components.rememberPressScaleModifier
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.NeoBlue
+import com.example.ui.theme.NeoBorder
+import com.example.ui.theme.NeoDanger
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoIndigo
+import com.example.ui.theme.NeoHeadingText
+import com.example.ui.theme.NeoInputBorder
 import com.example.ui.theme.NeoMetallicInkPrimary
 import com.example.ui.theme.NeoMetallicInkSecondary
+import com.example.ui.theme.NeoPrimary
 import com.example.ui.theme.NeoRed
 import com.example.ui.theme.NeoSealAmber
 import com.example.ui.theme.NeoSealCoral
+import com.example.ui.theme.NeoSecondary
+import com.example.ui.theme.NeoSecondaryBackground
+import com.example.ui.theme.NeoSurface
 import com.example.ui.theme.NeoViolet
-import com.example.ui.theme.NeoVioletBg
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
 import com.example.ui.theme.neoControlBorder
 import com.example.ui.theme.neoDividerColor
-import com.example.ui.theme.neoSoftBorderColorFor
-import com.example.ui.theme.neoSoftButtonColor
-import com.example.ui.theme.neoSoftMutedColor
-import com.example.ui.theme.neoSoftTintFor
 import com.example.ui.viewmodel.UiState
 import java.util.UUID
 
@@ -261,12 +265,12 @@ fun PackagesCatalogScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(9.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        focusedContainerColor = NeoSurface,
+                        unfocusedContainerColor = NeoSurface,
+                        focusedBorderColor = NeoPrimary,
+                        unfocusedBorderColor = NeoInputBorder,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -364,7 +368,7 @@ fun PackagesCatalogScreen(
                             Surface(
                                 onClick = { onOpenShareTemplates(null) },
                                 shape = RoundedCornerShape(10.dp),
-                                color = NeoVioletBg,
+                                color = NeoSecondary,
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 36.dp)
                                     .testTag("packages_open_chat_templates"),
@@ -377,13 +381,13 @@ fun PackagesCatalogScreen(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.Chat,
                                         contentDescription = "Chat Template Share",
-                                        tint = NeoViolet,
+                                        tint = Color.White,
                                         modifier = Modifier.size(15.dp),
                                     )
                                     Text(
                                         text = "Chat",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = NeoViolet,
+                                        color = Color.White,
                                     )
                                 }
                             }
@@ -608,29 +612,14 @@ fun PackagesCatalogScreen(
 
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
+                        NeoPrimaryButton(
+                            text = "Buat Paket Custom & Harga Berbeda",
+                            leadingIcon = Icons.Rounded.Tune,
+                            size = NeoButtonSize.LARGE,
+                            fillMaxWidth = true,
+                            testTag = "add_custom_package_button",
                             onClick = onAddCustomPackageClick,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .testTag("add_custom_package_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Buat Paket Custom & Harga Berbeda",
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                        }
+                        )
 
                         NeoFullWidthSoftButton(
                             text = "Tambah Paket Standar",
@@ -646,23 +635,16 @@ fun PackagesCatalogScreen(
 
     if (packageToDelete != null) {
         val target = packageToDelete!!
-        AlertDialog(
-            onDismissRequest = { packageToDelete = null },
-            title = { Text("Hapus Paket?") },
-            text = { Text("Paket ${target.name} akan dihapus dari katalog.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        packageToDelete = null
-                        onDeletePackage(target)
-                    },
-                ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error)
-                }
+        NeoConfirmDialog(
+            title = "Hapus Paket?",
+            message = "Paket ${target.name} akan dihapus dari katalog.",
+            confirmLabel = "Hapus",
+            isDanger = true,
+            onConfirm = {
+                packageToDelete = null
+                onDeletePackage(target)
             },
-            dismissButton = {
-                TextButton(onClick = { packageToDelete = null }) { Text("Batal") }
-            },
+            onDismiss = { packageToDelete = null },
         )
     }
 }
@@ -726,25 +708,18 @@ private fun PackageCatalogCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (pkg.badgeLabel.isNotBlank()) {
-                        Surface(
-                            color = NeoIndigo,
-                            shape = CircleShape,
-                        ) {
-                            Text(
-                                text = pkg.badgeLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            )
-                        }
+                        NeoSolidBadge(
+                            text = pkg.badgeLabel,
+                            variant = NeoBadgeVariant.ACTIVE,
+                        )
                     } else {
                         Spacer(modifier = Modifier.width(1.dp))
                     }
 
                     Surface(
-                        color = Color.White.copy(alpha = 0.94f),
-                        border = neoControlBorder(),
-                        shape = CircleShape,
+                        color = NeoSurface,
+                        border = BorderStroke(1.dp, NeoBorder),
+                        shape = RoundedCornerShape(8.dp),
                     ) {
                         Text(
                             text = pkg.category,
@@ -891,9 +866,9 @@ private fun PackageCatalogCard(
                                 val isSelected = idx == selectedOptionIdx
                                 Surface(
                                     onClick = { selectedOptionIdx = idx },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else neoSoftButtonColor(),
-                                    border = if (isSelected) null else neoControlBorder(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) NeoPrimary else NeoSecondaryBackground,
+                                    border = if (isSelected) null else BorderStroke(1.dp, NeoBorder),
                                     modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 40.dp),
                                 ) {
                                     Column(
@@ -902,13 +877,13 @@ private fun PackageCatalogCard(
                                         Text(
                                             text = opt.label,
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                         )
                                         Text(
                                             text = if (amountsHidden) "IDR. •••••" else formatIdr(opt.price),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (isSelected) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                         )
                                     }
@@ -938,28 +913,14 @@ private fun PackageCatalogCard(
                         )
                     }
 
-                    Button(
+                    NeoPrimaryButton(
+                        text = "Checkout",
+                        leadingIcon = Icons.Rounded.ShoppingBag,
+                        size = NeoButtonSize.MEDIUM,
+                        fillMaxWidth = false,
+                        testTag = "checkout_package_${pkg.name}",
                         onClick = { onCheckout(checkoutPackage) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .testTag("checkout_package_${pkg.name}"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ShoppingBag,
-                            contentDescription = null,
-                            modifier = Modifier.size(17.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Checkout",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
+                    )
                 }
             }
         }
@@ -1108,7 +1069,7 @@ fun PackageDetailScreen(
                                             color = cardTextColor.copy(alpha = 0.85f),
                                         )
                                         Surface(
-                                            color = if (isMetallic) NeoMetallicInkSecondary else Color.White.copy(alpha = 0.22f),
+                                            color = if (isMetallic) NeoHeadingText else Color(0xFF172554).copy(alpha = 0.80f),
                                             shape = RoundedCornerShape(6.dp),
                                         ) {
                                             Text(
@@ -1161,9 +1122,9 @@ fun PackageDetailScreen(
                                 val isSelected = idx == selectedOptionIdx
                                 Surface(
                                     onClick = { selectedOptionIdx = idx },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                    border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) NeoPrimary else NeoSurface,
+                                    border = if (isSelected) null else BorderStroke(1.dp, NeoBorder),
                                     modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                                 ) {
                                     Column(
@@ -1172,12 +1133,12 @@ fun PackageDetailScreen(
                                         Text(
                                             text = opt.label,
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                                         )
                                         Text(
                                             text = if (localHidden) "IDR. •••••" else "${formatIdr(opt.price)} · ${opt.duration.ifBlank { pkg.duration }}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (isSelected) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
@@ -1336,68 +1297,45 @@ fun PackageDetailScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                Button(
+                NeoPrimaryButton(
+                    text = "Checkout Paket (${formatIdr(activePrice)})",
+                    size = NeoButtonSize.LARGE,
+                    fillMaxWidth = true,
                     onClick = {
                         showInclusionsSheet = false
                         onCheckout(checkoutPackage)
                     },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                ) {
-                    Text("Checkout Paket (${formatIdr(activePrice)})")
-                }
+                )
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
 
     if (showHelpDialog) {
-        AlertDialog(
-            onDismissRequest = { showHelpDialog = false },
-            title = { Text("Info Paket Layanan") },
-            text = {
-                Text(
-                    "Ketuk Checkout untuk langsung membuat pesanan baru dengan item dan harga paket ${pkg.name}. Anda juga dapat menyembunyikan atau menampilkan nominal harga dari halaman Katalog.",
-                )
+        NeoConfirmDialog(
+            title = "Info Paket Layanan",
+            message = "Ketuk Checkout untuk langsung membuat pesanan baru dengan item dan harga paket ${pkg.name}. Anda juga dapat menyembunyikan atau menampilkan nominal harga dari halaman Katalog.",
+            confirmLabel = if (localHidden) "Tampilkan Harga" else "Sembunyikan Harga",
+            cancelLabel = "Tutup",
+            onConfirm = {
+                localHidden = !localHidden
+                showHelpDialog = false
             },
-            confirmButton = {
-                TextButton(onClick = { showHelpDialog = false }) { Text("Mengerti") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    localHidden = !localHidden
-                    showHelpDialog = false
-                }) {
-                    Text(if (localHidden) "Tampilkan Harga" else "Sembunyikan Harga")
-                }
-            },
+            onDismiss = { showHelpDialog = false },
         )
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Hapus Paket?") },
-            text = { Text("Paket ${pkg.name} akan dihapus dari katalog.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteDialog = false
-                        onDeletePackage(pkg)
-                    },
-                ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error)
-                }
+        NeoConfirmDialog(
+            title = "Hapus Paket?",
+            message = "Paket ${pkg.name} akan dihapus dari katalog.",
+            confirmLabel = "Hapus",
+            isDanger = true,
+            onConfirm = {
+                showDeleteDialog = false
+                onDeletePackage(pkg)
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Batal") }
-            },
+            onDismiss = { showDeleteDialog = false },
         )
     }
 }
@@ -1423,14 +1361,13 @@ private fun PackageSettingRow(
             modifier = Modifier
                 .size(34.dp)
                 .clip(RoundedCornerShape(9.dp))
-                .background(neoSoftTintFor(iconBg))
-                .border(1.dp, neoSoftBorderColorFor(iconBg), RoundedCornerShape(9.dp)),
+                .background(iconBg),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = iconBg,
+                tint = Color.White,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -1708,7 +1645,12 @@ fun PackageFormScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            TextButton(
+                            NeoOutlineButton(
+                                text = "Tambah Opsi",
+                                leadingIcon = Icons.Rounded.Add,
+                                size = NeoButtonSize.SMALL,
+                                fillMaxWidth = false,
+                                testTag = "add_price_option_button",
                                 onClick = {
                                     priceOptions = priceOptions + PackagePriceOption(
                                         id = "opt_${UUID.randomUUID().toString().take(6)}",
@@ -1717,22 +1659,14 @@ fun PackageFormScreen(
                                         price = parsedPrice,
                                     )
                                 },
-                                modifier = Modifier.testTag("add_price_option_button"),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Tambah Opsi")
-                            }
+                            )
                         }
 
                         priceOptions.forEachIndexed { idx, opt ->
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = neoSoftMutedColor(),
+                                shape = RoundedCornerShape(10.dp),
+                                color = NeoSecondaryBackground,
+                                border = BorderStroke(1.dp, NeoBorder),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Column(
@@ -1830,8 +1764,9 @@ fun PackageFormScreen(
                                         val selected = imageUri == presetKey
                                         Surface(
                                             onClick = { imageUri = presetKey },
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = if (selected) MaterialTheme.colorScheme.primary else neoSoftMutedColor(),
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (selected) NeoPrimary else NeoSecondaryBackground,
+                                            border = if (selected) null else BorderStroke(1.dp, NeoBorder),
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
@@ -1840,7 +1775,7 @@ fun PackageFormScreen(
                                                 Text(
                                                     text = presetName,
                                                     style = MaterialTheme.typography.labelMedium,
-                                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                                                 )
                                             }
@@ -1864,20 +1799,26 @@ fun PackageFormScreen(
 
                 if (validationError != null) {
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(14.dp),
+                        color = NeoDanger,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = validationError ?: "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = Color.White,
                             modifier = Modifier.padding(14.dp),
                         )
                     }
                 }
 
-                Button(
+                NeoPrimaryButton(
+                    text = if (isEditing) "Simpan Perubahan Paket" else "Simpan Paket",
+                    size = NeoButtonSize.LARGE,
+                    enabled = !isSaving,
+                    isLoading = isSaving,
+                    fillMaxWidth = true,
+                    testTag = "save_package_button",
                     onClick = {
                         val cleanOptions = priceOptions.filter { it.label.isNotBlank() && it.price > 0L }
                         val resolvedBasePrice = if (parsedPrice > 0L) parsedPrice else (cleanOptions.firstOrNull()?.price ?: 0L)
@@ -1913,30 +1854,7 @@ fun PackageFormScreen(
                             )
                         }
                     },
-                    enabled = !isSaving,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .testTag("save_package_button"),
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text(
-                            text = if (isEditing) "Simpan Perubahan Paket" else "Simpan Paket",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        )
-                    }
-                }
+                )
 
                 Spacer(modifier = Modifier.height(24.dp))
             }

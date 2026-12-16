@@ -42,17 +42,12 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,7 +67,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.data.model.StudioLead
 import com.example.data.model.StudioPackage
 import com.example.data.model.StudioProfile
@@ -81,19 +75,24 @@ import com.example.data.model.buildPublicInquiryLink
 import com.example.data.model.buildPublicPackagesLink
 import com.example.data.model.formatIdr
 import com.example.data.model.formatRp
+import com.example.ui.components.NeoButtonSize
 import com.example.ui.components.NeoFilterChip
+import com.example.ui.components.NeoGhostButton
 import com.example.ui.components.NeoGroupedCard
+import com.example.ui.components.NeoOutlineButton
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoSubScreenTopBar
 import com.example.ui.components.PackageCoverImage
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.NeoBorder
+import com.example.ui.theme.NeoDanger
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoEmeraldBg
+import com.example.ui.theme.NeoSecondary
+import com.example.ui.theme.NeoSuccess
+import com.example.ui.theme.NeoSurface
 import com.example.ui.theme.NeoViolet
-import com.example.ui.theme.NeoVioletBg
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
-import com.example.ui.theme.neoControlBorder
-import com.example.ui.theme.neoSoftMutedColor
 import com.example.util.PublicFormHtmlGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -209,8 +208,8 @@ fun PublicInquiryFormScreen(
                 if (!isClientOnlyMode) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = neoControlBorder(),
+                        color = NeoSurface,
+                        border = BorderStroke(1.dp, NeoBorder),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -285,13 +284,13 @@ fun PublicInquiryFormScreen(
                                 modifier = Modifier
                                     .size(56.dp)
                                     .clip(CircleShape)
-                                    .background(NeoEmeraldBg),
+                                    .background(NeoSuccess),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.CheckCircle,
                                     contentDescription = null,
-                                    tint = NeoEmerald,
+                                    tint = Color.White,
                                     modifier = Modifier.size(30.dp),
                                 )
                             }
@@ -310,7 +309,8 @@ fun PublicInquiryFormScreen(
 
                             Spacer(modifier = Modifier.height(4.dp))
 
-                            Button(
+                            NeoPrimaryButton(
+                                text = "Isi Inquiry Baru",
                                 onClick = {
                                     submittedLead = null
                                     name = ""
@@ -319,30 +319,18 @@ fun PublicInquiryFormScreen(
                                     eventDate = ""
                                     notes = ""
                                 },
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                                    .testTag("public_form_submit_another"),
-                            ) {
-                                Text("Isi Inquiry Baru")
-                            }
+                                size = NeoButtonSize.LARGE,
+                                testTag = "public_form_submit_another",
+                            )
 
                             if (!isClientOnlyMode) {
-                                TextButton(
+                                NeoGhostButton(
+                                    text = "Lihat di Daftar Leads",
+                                    leadingIcon = Icons.Outlined.OpenInBrowser,
                                     onClick = onViewLeads,
-                                    modifier = Modifier
-                                        .defaultMinSize(minHeight = 44.dp)
-                                        .testTag("public_form_view_leads"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.OpenInBrowser,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Lihat di Daftar Leads")
-                                }
+                                    size = NeoButtonSize.MEDIUM,
+                                    testTag = "public_form_view_leads",
+                                )
                             }
                         }
                     }
@@ -367,20 +355,22 @@ fun PublicInquiryFormScreen(
 
                     if (validationError != null) {
                         Surface(
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            shape = RoundedCornerShape(14.dp),
+                            color = NeoDanger,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
                                 text = validationError ?: "",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White,
                                 modifier = Modifier.padding(14.dp),
                             )
                         }
                     }
 
-                    Button(
+                    NeoPrimaryButton(
+                        text = if (isSaving) "Mengirim..." else "Kirim Inquiry",
+                        leadingIcon = Icons.Rounded.Send,
                         onClick = {
                             validationError = when {
                                 name.isBlank() -> "Nama wajib diisi."
@@ -411,51 +401,22 @@ fun PublicInquiryFormScreen(
                             }
                         },
                         enabled = !isSaving,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("submit_public_inquiry_button"),
-                    ) {
-                        if (isSaving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Rounded.Send,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Kirim Inquiry",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                        }
-                    }
+                        isLoading = isSaving,
+                        size = NeoButtonSize.LARGE,
+                        testTag = "submit_public_inquiry_button",
+                    )
 
                     if (!isClientOnlyMode) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center,
                         ) {
-                            TextButton(
+                            NeoGhostButton(
+                                text = "Lihat Katalog Paket Publik",
                                 onClick = onOpenPublicPackages,
-                                modifier = Modifier.testTag("public_form_open_packages"),
-                            ) {
-                                Text(
-                                    text = "Lihat Katalog Paket Publik",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = NeoViolet,
-                                )
-                            }
+                                size = NeoButtonSize.MEDIUM,
+                                testTag = "public_form_open_packages",
+                            )
                         }
                     }
                 }
@@ -535,8 +496,8 @@ fun PublicPackagesCatalogScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = neoControlBorder(),
+                        color = NeoSurface,
+                        border = BorderStroke(1.dp, NeoBorder),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -688,37 +649,25 @@ fun PublicPackagesCatalogScreen(
                                         )
                                     }
                                 }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                                HorizontalDivider(color = NeoBorder)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    OutlinedButton(
+                                    NeoOutlineButton(
+                                        text = "Chat",
+                                        leadingIcon = Icons.AutoMirrored.Rounded.Chat,
                                         onClick = { onOpenShareTemplates(pkg) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                        modifier = Modifier.defaultMinSize(minHeight = 46.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.Chat,
-                                            contentDescription = "Share template chat",
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Chat", style = MaterialTheme.typography.labelMedium)
-                                    }
-                                    Button(
+                                        size = NeoButtonSize.MEDIUM,
+                                        fillMaxWidth = false,
+                                    )
+                                    NeoPrimaryButton(
+                                        text = "Isi Inquiry",
                                         onClick = { onInquirePackage(pkg) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .defaultMinSize(minHeight = 46.dp),
-                                    ) {
-                                        Text(
-                                            text = "Isi Inquiry",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        )
-                                    }
+                                        size = NeoButtonSize.MEDIUM,
+                                        fillMaxWidth = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
                                 }
                             }
                         }

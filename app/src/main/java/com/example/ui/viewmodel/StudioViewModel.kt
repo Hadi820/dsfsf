@@ -1,6 +1,8 @@
 package com.example.ui.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.model.OrderAdditionalFee
 import com.example.data.model.StudioAccountCard
@@ -15,6 +17,7 @@ import com.example.data.model.StudioPromo
 import com.example.data.model.StudioTeamMember
 import com.example.data.model.StudioTeamPayment
 import com.example.data.model.StudioTransaction
+import com.example.data.repository.StudioLocalStore
 import com.example.data.repository.StudioRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -623,7 +626,19 @@ class StudioViewModel(
         }
     }
 
-    private companion object {
-        const val STOP_TIMEOUT_MILLIS = 5000L
+    companion object {
+        private const val STOP_TIMEOUT_MILLIS = 5000L
+
+        fun factory(context: Context): ViewModelProvider.Factory {
+            val appContext = context.applicationContext
+            return object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return StudioViewModel(
+                        repository = StudioRepository(StudioLocalStore(appContext)),
+                    ) as T
+                }
+            }
+        }
     }
 }

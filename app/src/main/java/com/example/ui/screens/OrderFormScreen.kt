@@ -25,17 +25,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -62,27 +57,31 @@ import com.example.data.model.formatRp
 import com.example.data.model.generateOrderNumber
 import com.example.data.model.todayFormattedDate
 import java.util.UUID
+import com.example.ui.components.NeoButtonSize
 import com.example.ui.components.NeoDateField
 import com.example.ui.components.NeoDropdownField
 import com.example.ui.components.NeoFormTextField
+import com.example.ui.components.NeoGhostButton
+import com.example.ui.components.NeoGradientCard
+import com.example.ui.components.NeoGradientCardStyle
 import com.example.ui.components.NeoGroupedCard
+import com.example.ui.components.NeoOutlineButton
 import com.example.ui.components.NeoPhotoPickerField
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoSectionHeader
 import com.example.ui.components.NeoSubScreenTopBar
-import com.example.ui.theme.CardPlatinumBottom
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoIndigo
-import com.example.ui.theme.NeoIndigoBg
-import com.example.ui.theme.NeoIndigoBorder
+import com.example.ui.theme.NeoBorder
+import com.example.ui.theme.NeoDanger
+import com.example.ui.theme.NeoSecondaryBackground
 import com.example.ui.theme.neoDividerColor
-import com.example.ui.theme.neoSoftMutedColor
 
 @Composable
 fun OrderFormScreen(
     initialOrder: StudioOrder? = null,
     preselectedPackage: StudioPackage? = null,
     preselectedClient: StudioClient? = null,
+    preselectedEventDate: String? = null,
     clients: List<StudioClient>,
     packages: List<StudioPackage>,
     promos: List<StudioPromo>,
@@ -152,8 +151,12 @@ fun OrderFormScreen(
                 ?: "Wedding"
         )
     }
-    var eventDate by remember(initialOrder, preselectedClient) {
-        mutableStateOf(initialOrder?.eventDate ?: preselectedClient?.eventDate ?: "")
+    var eventDate by remember(initialOrder, preselectedClient, preselectedEventDate) {
+        mutableStateOf(
+            initialOrder?.eventDate?.takeIf { it.isNotBlank() }
+                ?: preselectedClient?.eventDate?.takeIf { it.isNotBlank() }
+                ?: preselectedEventDate.orEmpty()
+        )
     }
     var city by remember(initialOrder, preselectedClient) {
         mutableStateOf(initialOrder?.city ?: preselectedClient?.city ?: "")
@@ -252,8 +255,9 @@ fun OrderFormScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                shape = RoundedCornerShape(10.dp),
+                                color = NeoSecondaryBackground,
+                                border = BorderStroke(1.dp, NeoBorder),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Row(
@@ -478,27 +482,21 @@ fun OrderFormScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Surface(
+                            NeoOutlineButton(
+                                text = "Set Rp 0",
+                                size = NeoButtonSize.LARGE,
+                                fillMaxWidth = false,
+                                testTag = "order_fee_set_zero_button",
                                 onClick = { manualFeeAmountText = "0" },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                    .testTag("order_fee_set_zero_button"),
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = 14.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = "Set Rp 0",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
+                            )
 
-                            Surface(
+                            NeoPrimaryButton(
+                                text = "Tambah ke Daftar Biaya",
+                                leadingIcon = Icons.Rounded.Add,
+                                size = NeoButtonSize.LARGE,
+                                fillMaxWidth = true,
+                                testTag = "order_add_manual_fee_button",
+                                modifier = Modifier.weight(1f),
                                 onClick = {
                                     val finalName = manualFeeName.trim().ifBlank { "Biaya Tambahan Manual" }
                                     additionalFeesList = additionalFeesList + OrderAdditionalFee(
@@ -511,32 +509,7 @@ fun OrderFormScreen(
                                     manualFeeAmountText = "0"
                                     manualFeeSourceType = "Manual"
                                 },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                    .testTag("order_add_manual_fee_button"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Add,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Tambah ke Daftar Biaya",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                    )
-                                }
-                            }
+                            )
                         }
 
                         if (additionalFeesList.isNotEmpty()) {
@@ -551,21 +524,22 @@ fun OrderFormScreen(
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
-                                TextButton(
+                                NeoGhostButton(
+                                    text = "Set Semua Rp 0",
+                                    size = NeoButtonSize.SMALL,
+                                    testTag = "order_all_fees_set_zero_button",
                                     onClick = {
                                         additionalFeesList = additionalFeesList.map { it.copy(amount = 0L) }
                                     },
-                                    modifier = Modifier.testTag("order_all_fees_set_zero_button"),
-                                ) {
-                                    Text("Set Semua Rp 0")
-                                }
+                                )
                             }
 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 additionalFeesList.forEachIndexed { idx, fee ->
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = NeoSecondaryBackground,
+                                        border = BorderStroke(1.dp, NeoBorder),
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
                                         Row(
@@ -585,15 +559,15 @@ fun OrderFormScreen(
                                                 )
                                             }
                                             if (fee.amount > 0L) {
-                                                TextButton(
+                                                NeoGhostButton(
+                                                    text = "Set 0",
+                                                    size = NeoButtonSize.SMALL,
                                                     onClick = {
                                                         additionalFeesList = additionalFeesList.mapIndexed { i, item ->
                                                             if (i == idx) item.copy(amount = 0L) else item
                                                         }
                                                     },
-                                                ) {
-                                                    Text("Set 0")
-                                                }
+                                                )
                                             }
                                             IconButton(
                                                 onClick = {
@@ -804,6 +778,51 @@ fun OrderFormScreen(
                             testTag = "order_settlement_received_input",
                         )
 
+                        if (totalAfterPromo > 0L) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                NeoOutlineButton(
+                                    text = "Rp 0",
+                                    onClick = {
+                                        settlementReceivedText = "0"
+                                        if (status == "DP Terbayar" || status == "Lunas") {
+                                            status = "Menunggu"
+                                        }
+                                    },
+                                    size = NeoButtonSize.SMALL,
+                                    fillMaxWidth = true,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "order_quick_pay_zero",
+                                )
+                                NeoOutlineButton(
+                                    text = "DP 50%",
+                                    onClick = {
+                                        settlementReceivedText = dp50.toString()
+                                        status = "DP Terbayar"
+                                        if (settlementDate.isBlank()) settlementDate = todayFormattedDate()
+                                    },
+                                    size = NeoButtonSize.SMALL,
+                                    fillMaxWidth = true,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "order_quick_pay_dp",
+                                )
+                                NeoOutlineButton(
+                                    text = "Lunas",
+                                    onClick = {
+                                        settlementReceivedText = totalAfterPromo.toString()
+                                        status = "Lunas"
+                                        if (settlementDate.isBlank()) settlementDate = todayFormattedDate()
+                                    },
+                                    size = NeoButtonSize.SMALL,
+                                    fillMaxWidth = true,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "order_quick_pay_full",
+                                )
+                            }
+                        }
+
                         NeoDateField(
                             label = "Tanggal pelunasan",
                             value = settlementDate,
@@ -824,8 +843,9 @@ fun OrderFormScreen(
                         if (settlementReceived > previousSettlement && (cards.isNotEmpty() || pockets.isNotEmpty())) {
                             Surface(
                                 onClick = { syncPaymentToFinance = !syncPaymentToFinance },
-                                shape = RoundedCornerShape(14.dp),
-                                color = neoSoftMutedColor(),
+                                shape = RoundedCornerShape(10.dp),
+                                color = NeoSecondaryBackground,
+                                border = BorderStroke(1.dp, NeoBorder),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Row(
@@ -895,93 +915,83 @@ fun OrderFormScreen(
                     }
                 }
 
-                // Live Calculation Summary Card (Vibrant Royal Indigo Gradient Card)
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-                    shadowElevation = 3.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(NeoIndigo, CardPlatinumBottom),
-                                ),
-                            ),
+                // Live Calculation Summary Card (Primary Blue Gradient)
+                NeoGradientCard(style = NeoGradientCardStyle.PRIMARY_BLUE) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = "Ringkasan Pembayaran",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = Color.White,
-                            )
+                        Text(
+                            text = "Ringkasan Pembayaran",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                        )
+                        SummaryRow(
+                            label = "Subtotal paket",
+                            value = formatIdr(subtotal),
+                            labelColor = Color.White.copy(alpha = 0.85f),
+                            valueColor = Color.White,
+                        )
+                        SummaryRow(
+                            label = "Biaya tambahan / package",
+                            value = formatIdr(additionalFeeTotal),
+                            labelColor = Color.White.copy(alpha = 0.85f),
+                            valueColor = Color.White,
+                        )
+                        if (promoDiscount > 0L) {
                             SummaryRow(
-                                label = "Subtotal paket",
-                                value = formatIdr(subtotal),
-                                labelColor = Color.White.copy(alpha = 0.80f),
+                                label = "Potongan promo",
+                                value = "-${formatIdr(promoDiscount)}",
+                                labelColor = Color.White.copy(alpha = 0.85f),
                                 valueColor = Color.White,
-                            )
-                            SummaryRow(
-                                label = "Biaya tambahan / package",
-                                value = formatIdr(additionalFeeTotal),
-                                labelColor = Color.White.copy(alpha = 0.80f),
-                                valueColor = Color.White,
-                            )
-                            if (promoDiscount > 0L) {
-                                SummaryRow(
-                                    label = "Potongan promo",
-                                    value = "-${formatIdr(promoDiscount)}",
-                                    labelColor = Color.White.copy(alpha = 0.80f),
-                                    valueColor = Color(0xFF6EE7B7),
-                                )
-                            }
-                            SummaryRow(
-                                label = "Total setelah promo",
-                                value = formatIdr(totalAfterPromo),
-                                labelColor = Color.White,
-                                valueColor = Color.White,
-                                bold = true,
-                            )
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.24f))
-                            SummaryRow(
-                                label = "DP 50%",
-                                value = formatIdr(dp50),
-                                labelColor = Color.White.copy(alpha = 0.80f),
-                                valueColor = Color.White,
-                            )
-                            SummaryRow(
-                                label = "Sisa pelunasan",
-                                value = formatIdr(remaining),
-                                labelColor = Color.White,
-                                valueColor = if (remaining == 0L && totalAfterPromo > 0L) Color(0xFF6EE7B7) else Color(0xFFFDE68A),
                                 bold = true,
                             )
                         }
+                        SummaryRow(
+                            label = "Total setelah promo",
+                            value = formatIdr(totalAfterPromo),
+                            labelColor = Color.White,
+                            valueColor = Color.White,
+                            bold = true,
+                        )
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.25f))
+                        SummaryRow(
+                            label = "DP 50%",
+                            value = formatIdr(dp50),
+                            labelColor = Color.White.copy(alpha = 0.85f),
+                            valueColor = Color.White,
+                        )
+                        SummaryRow(
+                            label = "Sisa pelunasan",
+                            value = formatIdr(remaining),
+                            labelColor = Color.White,
+                            valueColor = Color.White,
+                            bold = true,
+                        )
                     }
                 }
 
                 if (validationError != null) {
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(14.dp),
+                        color = NeoDanger,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = validationError ?: "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = Color.White,
                             modifier = Modifier.padding(14.dp),
                         )
                     }
                 }
 
-                Button(
+                NeoPrimaryButton(
+                    text = if (isEditing) "Simpan Perubahan Pesanan" else "Simpan Pesanan",
+                    size = NeoButtonSize.LARGE,
+                    enabled = !isSaving,
+                    isLoading = isSaving,
+                    fillMaxWidth = true,
+                    testTag = "save_order_button",
                     onClick = {
                         validationError = when {
                             brideName.isBlank() -> "Nama Pengantin * wajib diisi."
@@ -1034,30 +1044,7 @@ fun OrderFormScreen(
                             )
                         }
                     },
-                    enabled = !isSaving,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .testTag("save_order_button"),
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text(
-                            text = if (isEditing) "Simpan Perubahan Pesanan" else "Simpan Pesanan",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        )
-                    }
-                }
+                )
 
                 Spacer(modifier = Modifier.height(24.dp))
             }

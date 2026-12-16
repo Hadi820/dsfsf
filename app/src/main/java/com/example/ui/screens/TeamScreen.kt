@@ -46,9 +46,6 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,7 +58,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -94,6 +90,10 @@ import com.example.data.model.extractMonthYearKeyAndLabel
 import com.example.data.model.formatIdr
 import com.example.data.model.formatRp
 import com.example.data.model.todayFormattedDate
+import com.example.ui.components.NeoBadgeVariant
+import com.example.ui.components.NeoButtonSize
+import com.example.ui.components.NeoConfirmDialog
+import com.example.ui.components.NeoDangerButton
 import com.example.ui.components.NeoDataTableCard
 import com.example.ui.components.NeoDateField
 import com.example.ui.components.NeoDropdownField
@@ -103,9 +103,11 @@ import com.example.ui.components.NeoFilterChip
 import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoFullWidthSoftButton
 import com.example.ui.components.NeoGroupedCard
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoQuickAction
 import com.example.ui.components.NeoResetFilterChip
 import com.example.ui.components.NeoSectionHeader
+import com.example.ui.components.NeoSolidBadge
 import com.example.ui.components.NeoSubScreenTopBar
 import com.example.ui.components.NeoTableColumn
 import com.example.ui.components.NeoThreeActionRow
@@ -113,22 +115,24 @@ import com.example.ui.components.NeoViewModeToggle
 import com.example.ui.components.NeoVisibilityToggleButton
 import com.example.ui.components.ScrollToTopPillButton
 import com.example.ui.components.StatusDotText
-import com.example.ui.components.StatusPillChip
 import com.example.ui.components.heroScrollParallax
 import com.example.ui.components.rememberIsScrolled
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.NeoAmber
 import com.example.ui.theme.NeoBlue
+import com.example.ui.theme.NeoBorder
 import com.example.ui.theme.NeoEmerald
+import com.example.ui.theme.NeoInputBorder
 import com.example.ui.theme.NeoMetallicInkPrimary
 import com.example.ui.theme.NeoMetallicInkSecondary
+import com.example.ui.theme.NeoPrimary
 import com.example.ui.theme.NeoRed
+import com.example.ui.theme.NeoSecondaryBackground
+import com.example.ui.theme.NeoSurface
 import com.example.ui.theme.NeoViolet
+import com.example.ui.theme.NeoWarningDark
 import com.example.ui.theme.neoCardBorder
 import com.example.ui.theme.neoCardShadow
-import com.example.ui.theme.neoControlBorder
 import com.example.ui.theme.neoDividerColor
-import com.example.ui.theme.neoSoftMutedColor
 import com.example.ui.viewmodel.UiState
 import kotlinx.coroutines.launch
 
@@ -402,17 +406,10 @@ fun TeamDashboardScreen(
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                    Surface(
-                                        color = neoSoftMutedColor(),
-                                        shape = CircleShape,
-                                    ) {
-                                        Text(
-                                            text = "$internalOrFreelanceCount Tim · $vendorCount Vendor",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        )
-                                    }
+                                    NeoSolidBadge(
+                                        text = "$internalOrFreelanceCount Tim · $vendorCount Vendor",
+                                        variant = NeoBadgeVariant.ACTIVE,
+                                    )
                                 }
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -496,9 +493,9 @@ fun TeamDashboardScreen(
                 // Segmented tab switcher: Daftar Tim | Tab Pembayaran
                 item {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = neoSoftMutedColor(),
-                        border = neoControlBorder(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = NeoSecondaryBackground,
+                        border = BorderStroke(1.dp, NeoBorder),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp),
@@ -513,8 +510,8 @@ fun TeamDashboardScreen(
                                 val selected = activeSectionTab == idx
                                 Surface(
                                     onClick = { activeSectionTab = idx },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = if (selected) NeoPrimary else Color.Transparent,
                                     modifier = Modifier
                                         .weight(1f)
                                         .defaultMinSize(minWidth = 48.dp, minHeight = 42.dp)
@@ -526,7 +523,7 @@ fun TeamDashboardScreen(
                                             style = MaterialTheme.typography.labelLarge.copy(
                                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                                             ),
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -572,12 +569,12 @@ fun TeamDashboardScreen(
                                     }
                                 },
                                 singleLine = true,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(9.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                    focusedContainerColor = NeoSurface,
+                                    unfocusedContainerColor = NeoSurface,
+                                    focusedBorderColor = NeoPrimary,
+                                    unfocusedBorderColor = NeoInputBorder,
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -776,7 +773,7 @@ fun TeamDashboardScreen(
                                                     alignEnd = true,
                                                     isMono = true,
                                                     accentColor = { m ->
-                                                        if ((unpaidByMemberId[m.id] ?: 0L) > 0L) NeoAmber else null
+                                                        if ((unpaidByMemberId[m.id] ?: 0L) > 0L) NeoWarningDark else null
                                                     },
                                                     value = { mask(unpaidByMemberId[it.id] ?: 0L) },
                                                 ),
@@ -895,8 +892,8 @@ fun TeamDashboardScreen(
                     item {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = neoSoftMutedColor(),
-                            border = neoControlBorder(),
+                            color = NeoSecondaryBackground,
+                            border = BorderStroke(1.dp, NeoBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp),
@@ -996,14 +993,14 @@ fun TeamDashboardScreen(
                                             alignEnd = true,
                                             isMono = true,
                                             isBold = true,
-                                            accentColor = { p -> if (p.status == "Lunas") NeoEmerald else NeoAmber },
+                                            accentColor = { p -> if (p.status == "Lunas") NeoEmerald else NeoWarningDark },
                                             value = { mask(it.amount) },
                                         ),
                                         NeoTableColumn(
                                             header = "Status",
                                             width = 118.dp,
                                             isBold = true,
-                                            accentColor = { p -> if (p.status == "Lunas") NeoEmerald else NeoAmber },
+                                            accentColor = { p -> if (p.status == "Lunas") NeoEmerald else NeoWarningDark },
                                             value = { it.status },
                                         ),
                                         NeoTableColumn(
@@ -1117,23 +1114,16 @@ fun TeamDashboardScreen(
     }
 
     paymentToDelete?.let { target ->
-        AlertDialog(
-            onDismissRequest = { paymentToDelete = null },
-            title = { Text("Hapus Pembayaran Honor?") },
-            text = { Text("Catatan honor untuk ${target.memberName} sebesar ${formatIdr(target.amount)} akan dihapus.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteTeamPayment(target)
-                        paymentToDelete = null
-                    },
-                ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error)
-                }
+        NeoConfirmDialog(
+            title = "Hapus Pembayaran Honor?",
+            message = "Catatan honor untuk ${target.memberName} sebesar ${formatIdr(target.amount)} akan dihapus.",
+            confirmLabel = "Hapus",
+            isDanger = true,
+            onConfirm = {
+                onDeleteTeamPayment(target)
+                paymentToDelete = null
             },
-            dismissButton = {
-                TextButton(onClick = { paymentToDelete = null }) { Text("Batal") }
-            },
+            onDismiss = { paymentToDelete = null },
         )
     }
 }
@@ -1229,7 +1219,7 @@ fun TeamMemberDetailScreen(
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Surface(
                                     color = catBg,
-                                    shape = CircleShape,
+                                    shape = RoundedCornerShape(8.dp),
                                 ) {
                                     Text(
                                         text = member.category,
@@ -1466,23 +1456,16 @@ fun TeamMemberDetailScreen(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Hapus Tim / Vendor?") },
-            text = { Text("${member.name} akan dihapus dari daftar tim & penugasan acara.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteDialog = false
-                        onDeleteMember(member)
-                    },
-                ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error)
-                }
+        NeoConfirmDialog(
+            title = "Hapus Tim / Vendor?",
+            message = "${member.name} akan dihapus dari daftar tim & penugasan acara.",
+            confirmLabel = "Hapus",
+            isDanger = true,
+            onConfirm = {
+                showDeleteDialog = false
+                onDeleteMember(member)
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Batal") }
-            },
+            onDismiss = { showDeleteDialog = false },
         )
     }
 }
@@ -1681,8 +1664,9 @@ private fun TeamPaymentEditorSheet(
 
                 Surface(
                     onClick = { syncToFinance = !syncToFinance },
-                    shape = RoundedCornerShape(14.dp),
-                    color = neoSoftMutedColor(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = NeoSecondaryBackground,
+                    border = BorderStroke(1.dp, NeoBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -1769,7 +1753,8 @@ private fun TeamPaymentEditorSheet(
                 testTag = "team_payment_notes_input",
             )
 
-            Button(
+            NeoPrimaryButton(
+                text = if (isSaving) "Menyimpan..." else "Simpan Pembayaran Honor",
                 onClick = {
                     val m = selectedMember
                     onSave(
@@ -1797,26 +1782,17 @@ private fun TeamPaymentEditorSheet(
                     )
                 },
                 enabled = !isSaving && (selectedMember != null || !initialPayment?.memberName.isNullOrBlank()) && amountVal > 0L,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("save_team_payment_button"),
-            ) {
-                Text(if (isSaving) "Menyimpan..." else "Simpan Pembayaran Honor")
-            }
+                isLoading = isSaving,
+                size = NeoButtonSize.LARGE,
+                testTag = "save_team_payment_button",
+            )
 
             if (onDelete != null) {
-                TextButton(
+                NeoDangerButton(
+                    text = "Hapus Catatan Honor",
                     onClick = onDelete,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Hapus Catatan Honor", color = MaterialTheme.colorScheme.error)
-                }
+                    size = NeoButtonSize.MEDIUM,
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -1865,7 +1841,7 @@ private fun TeamMemberListRow(
             ) {
                 Surface(
                     color = bg,
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(
                         text = member.category,
@@ -2066,6 +2042,6 @@ private fun TeamDetailInfoRow(
 fun categoryColors(category: String): Pair<Color, Color> = when (category) {
     "Tim Internal", "Karyawan" -> NeoEmerald to Color.White
     "Freelance" -> NeoViolet to Color.White
-    "Vendor" -> NeoAmber to Color.White
+    "Vendor" -> NeoWarningDark to Color.White
     else -> NeoBlue to Color.White
 }

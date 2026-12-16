@@ -31,8 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,16 +55,18 @@ import coil.compose.AsyncImage
 import com.example.data.model.StudioCatalogConstants
 import com.example.data.model.StudioTeamMember
 import com.example.data.model.formatIdr
+import com.example.ui.components.NeoButtonSize
 import com.example.ui.components.NeoDropdownField
 import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoGroupedCard
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoSectionHeader
 import com.example.ui.components.NeoSubScreenTopBar
-import com.example.ui.theme.NeoIndigo
-import com.example.ui.theme.NeoIndigoBg
-import com.example.ui.theme.NeoIndigoBorder
-import com.example.ui.theme.NeoViolet
-import com.example.ui.theme.neoSoftMutedColor
+import com.example.ui.theme.NeoBorder
+import com.example.ui.theme.NeoHeadingText
+import com.example.ui.theme.NeoInputBorder
+import com.example.ui.theme.NeoPrimary
+import com.example.ui.theme.NeoSecondaryBackground
 
 @Composable
 fun TeamMemberFormScreen(
@@ -123,8 +123,9 @@ fun TeamMemberFormScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = neoSoftMutedColor(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = NeoSecondaryBackground,
+                    border = BorderStroke(1.dp, NeoBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -134,7 +135,7 @@ fun TeamMemberFormScreen(
                         Text(
                             text = "Informasi Tim / Vendor",
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = NeoHeadingText,
                         )
                         Text(
                             text = "Tambahkan data lengkap Tim / Vendor yang akan bekerja sama dengan Anda. Data ini akan digunakan untuk manajemen Acara Pernikahan dan pembayaran.",
@@ -265,7 +266,14 @@ fun TeamMemberFormScreen(
                     }
                 }
 
-                Button(
+                NeoPrimaryButton(
+                    text = if (isSaving) {
+                        "Menyimpan..."
+                    } else if (initialMember == null) {
+                        "Simpan Tim / Vendor"
+                    } else {
+                        "Simpan Perubahan"
+                    },
                     onClick = {
                         onSave(
                             StudioTeamMember(
@@ -285,27 +293,10 @@ fun TeamMemberFormScreen(
                         )
                     },
                     enabled = !isSaving && isValid,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .testTag("save_team_member_button"),
-                ) {
-                    Text(
-                        text = if (isSaving) {
-                            "Menyimpan..."
-                        } else if (initialMember == null) {
-                            "Simpan Tim / Vendor"
-                        } else {
-                            "Simpan Perubahan"
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
+                    isLoading = isSaving,
+                    size = NeoButtonSize.LARGE,
+                    testTag = "save_team_member_button",
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
             }
@@ -338,9 +329,9 @@ private fun TeamProfilePhotoPickerField(
             onClick = {
                 launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            shape = RoundedCornerShape(16.dp),
-            color = neoSoftMutedColor(),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            shape = RoundedCornerShape(14.dp),
+            color = NeoSecondaryBackground,
+            border = BorderStroke(1.dp, NeoInputBorder),
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -358,21 +349,20 @@ private fun TeamProfilePhotoPickerField(
                         modifier = Modifier
                             .size(56.dp)
                             .clip(CircleShape)
-                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                            .border(1.dp, NeoBorder, CircleShape),
                     )
                 } else {
                     Box(
                         modifier = Modifier
                             .size(56.dp)
                             .clip(CircleShape)
-                            .background(NeoIndigoBg)
-                            .border(1.dp, NeoIndigoBorder, CircleShape),
+                            .background(NeoPrimary),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
                             contentDescription = "Belum ada foto profil",
-                            tint = NeoIndigo,
+                            tint = Color.White,
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -383,7 +373,7 @@ private fun TeamProfilePhotoPickerField(
                         Icon(
                             imageVector = Icons.Outlined.CloudUpload,
                             contentDescription = null,
-                            tint = NeoIndigo,
+                            tint = NeoPrimary,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))

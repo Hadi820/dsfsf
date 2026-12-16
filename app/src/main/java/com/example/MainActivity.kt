@@ -11,6 +11,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -39,6 +41,8 @@ import com.example.data.model.StudioPromo
 import com.example.data.model.StudioTeamMember
 import com.example.data.model.StudioTransaction
 import com.example.ui.components.NeoBottomNavBar
+import com.example.ui.components.NeoNotificationSnackbar
+import com.example.ui.components.NeoSidebarNavigation
 import com.example.ui.components.StudioTab
 import com.example.ui.screens.CalendarScreen
 import com.example.ui.screens.ClientDetailScreen
@@ -81,7 +85,9 @@ class MainActivity : ComponentActivity() {
         )
         pendingDeepLinkUri = intent?.data
         setContent {
-            val viewModel: StudioViewModel = viewModel()
+            val viewModel: StudioViewModel = viewModel(
+                factory = StudioViewModel.factory(applicationContext)
+            )
 
             KalaStudioTheme(darkTheme = false) {
                 StudioAppShell(
@@ -120,6 +126,7 @@ private sealed interface StudioRoute {
         val editingOrder: StudioOrder? = null,
         val preselectedPackage: StudioPackage? = null,
         val preselectedClient: StudioClient? = null,
+        val preselectedEventDate: String? = null,
     ) : StudioRoute
 
     data class LeadDetail(val leadId: String) : StudioRoute
@@ -465,6 +472,7 @@ fun StudioAppShell(
                 initialOrder = activeRoute.editingOrder,
                 preselectedPackage = activeRoute.preselectedPackage,
                 preselectedClient = activeRoute.preselectedClient,
+                preselectedEventDate = activeRoute.preselectedEventDate,
                 clients = clients,
                 packages = packages,
                 promos = promos,
@@ -697,33 +705,51 @@ fun StudioAppShell(
         }
 
         StudioRoute.MainTabs -> {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                bottomBar = {
-                    NeoBottomNavBar(
-                        currentTab = currentTab,
-                        onSelectTab = { currentTab = it },
-                    )
-                },
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .statusBarsPadding(),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .widthIn(max = 600.dp)
-                            .fillMaxSize(),
-                    ) {
-                        Crossfade(
-                            targetState = currentTab,
-                            animationSpec = tween(durationMillis = 200),
-                            label = "main_tab_crossfade",
-                        ) { activeTab ->
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val useSidebar = maxWidth >= 720.dp
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    snackbarHost = {
+                        SnackbarHost(hostState = snackbarHostState) { data ->
+                            NeoNotificationSnackbar(snackbarData = data)
+                        }
+                    },
+                    bottomBar = {
+                        if (!useSidebar) {
+                            NeoBottomNavBar(
+                                currentTab = currentTab,
+                                onSelectTab = { currentTab = it },
+                            )
+                        }
+                    },
+                ) { innerPadding ->
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        if (useSidebar) {
+                            NeoSidebarNavigation(
+                                studioName = profile.studioName,
+                                currentTab = currentTab,
+                                onSelectTab = { currentTab = it },
+                                onProfileClick = { route = StudioRoute.Profile },
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                                .statusBarsPadding(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .widthIn(max = if (useSidebar) 960.dp else 600.dp)
+                                    .fillMaxSize(),
+                            ) {
+                                Crossfade(
+                                    targetState = currentTab,
+                                    animationSpec = tween(durationMillis = 200),
+                                    label = "main_tab_crossfade",
+                                ) { activeTab ->
                             when (activeTab) {
                                 StudioTab.DASHBOARD -> DashboardScreen(
                                     profile = profile,
@@ -772,6 +798,9 @@ fun StudioAppShell(
                                     onToggleAmountsHidden = { amountsHidden = !amountsHidden },
                                     onProfileClick = { route = StudioRoute.Profile },
                                     onOpenOrderDetail = { order -> route = StudioRoute.OrderDetail(order.id) },
+                                    onCreateOrderOnDate = { dateStr ->
+                                        route = StudioRoute.OrderForm(preselectedEventDate = dateStr)
+                                    },
                                 )
 
                                 StudioTab.LEADS -> LeadsListScreen(
@@ -797,6 +826,9 @@ fun StudioAppShell(
                                     onAddClientClick = { route = StudioRoute.ClientForm() },
                                     onOpenClientDetail = { client -> route = StudioRoute.ClientDetail(client.id) },
                                     onQuickNewOrder = { route = StudioRoute.OrderForm() },
+                                    onCreateOrderForClient = { client ->
+                                        route = StudioRoute.OrderForm(preselectedClient = client)
+                                    },
                                 )
 
                                 StudioTab.PACKAGES -> PackagesCatalogScreen(
@@ -822,6 +854,8 @@ fun StudioAppShell(
             }
         }
         }
+        }
+        }
 
         if (route !is StudioRoute.MainTabs) {
             SnackbarHost(
@@ -830,7 +864,9 @@ fun StudioAppShell(
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(bottom = 12.dp),
-            )
+            ) { data ->
+                NeoNotificationSnackbar(snackbarData = data)
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,71 +39,85 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.StudioCatalogConstants
 import com.example.data.model.StudioClient
 import com.example.data.model.StudioOrder
 import com.example.data.model.formatIdr
+import com.example.data.model.formatIndonesianDate
 import com.example.data.model.normalizeWhatsappNumber
+import com.example.ui.components.NeoBadgeVariant
+import com.example.ui.components.NeoButtonSize
+import com.example.ui.components.NeoConfirmDialog
 import com.example.ui.components.NeoDataTableCard
 import com.example.ui.components.NeoDateField
 import com.example.ui.components.NeoDropdownField
 import com.example.ui.components.NeoDropdownFilterChip
 import com.example.ui.components.NeoEmptyStateCard
+import com.example.ui.components.NeoFilterChip
 import com.example.ui.components.NeoFormTextField
 import com.example.ui.components.NeoFullWidthSoftButton
 import com.example.ui.components.NeoGroupedCard
 import com.example.ui.components.NeoListRowItem
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoQuickAction
 import com.example.ui.components.NeoResetFilterChip
 import com.example.ui.components.NeoSectionHeader
+import com.example.ui.components.NeoSolidBadge
 import com.example.ui.components.NeoSubScreenTopBar
 import com.example.ui.components.NeoTableColumn
 import com.example.ui.components.NeoThreeActionRow
 import com.example.ui.components.NeoTopGreetingHeader
 import com.example.ui.components.NeoViewModeToggle
-import com.example.ui.theme.NeoAmber
+import com.example.ui.components.ScrollToTopPillButton
 import com.example.ui.theme.NeoBlue
+import com.example.ui.theme.NeoBorder
+import com.example.ui.theme.NeoDanger
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoEmeraldBg
-import com.example.ui.theme.NeoEmeraldBorder
-import com.example.ui.theme.NeoEmeraldInk
-import com.example.ui.theme.NeoIndigo
-import com.example.ui.theme.NeoIndigoBg
-import com.example.ui.theme.NeoIndigoBorder
+import com.example.ui.theme.NeoHeadingText
+import com.example.ui.theme.NeoInputBorder
+import com.example.ui.theme.NeoPrimary
 import com.example.ui.theme.NeoRed
-import com.example.ui.theme.NeoViolet
-import com.example.ui.theme.neoControlBorder
+import com.example.ui.theme.NeoSecondaryBackground
+import com.example.ui.theme.NeoSecondaryText
+import com.example.ui.theme.NeoSuccessDark
+import com.example.ui.theme.NeoSurface
+import com.example.ui.theme.NeoWarningDark
+import com.example.ui.theme.PrimaryBlueGradient
 import com.example.ui.theme.neoDividerColor
-import com.example.ui.theme.neoSoftButtonColor
 import com.example.ui.viewmodel.UiState
+import kotlinx.coroutines.launch
 
 @Composable
 fun ClientsListScreen(
@@ -112,90 +129,102 @@ fun ClientsListScreen(
     onAddClientClick: () -> Unit,
     onOpenClientDetail: (StudioClient) -> Unit,
     onQuickNewOrder: () -> Unit,
+    onCreateOrderForClient: (StudioClient) -> Unit = { onQuickNewOrder() },
 ) {
     val clients = (clientsState as? UiState.Success)?.data.orEmpty()
-    var showSearchBar by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedRoleFilter by remember { mutableStateOf("Semua") }
-    var selectedEventTypeFilter by remember { mutableStateOf("Semua") }
-    var selectedOrderStatusFilter by remember { mutableStateOf("Semua") }
-    var selectedCityFilter by remember { mutableStateOf("Semua") }
+    var showSearchBar by remember { mutableStateOf(true) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+    var filterCriteria by remember { mutableStateOf(ClientFilterCriteria()) }
     var isTableView by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val showScrollTop by remember(listState) {
+        derivedStateOf { listState.firstVisibleItemIndex >= 2 }
+    }
 
     val ordersByClientId = remember(orders) { orders.groupBy { it.clientId } }
+    val allClientMetrics = remember(clients, ordersByClientId) {
+        buildClientMetrics(clients, ordersByClientId)
+    }
+
     val roleOptions = remember(clients) {
         listOf("Semua") + (StudioCatalogConstants.brideTypes + clients.map { it.role.trim() }.filter { it.isNotBlank() }).distinct()
     }
-    val eventTypeOptions = remember(clients) {
-        listOf("Semua") + (StudioCatalogConstants.eventTypes + clients.map { it.eventType.trim() }.filter { it.isNotBlank() }).distinct()
+    val eventTypeOptions = remember(clients, orders) {
+        listOf("Semua") + (
+            StudioCatalogConstants.eventTypes +
+                clients.map { it.eventType.trim() } +
+                orders.map { it.eventType.trim() }
+            ).filter { it.isNotBlank() }.distinct()
     }
-    val orderStatusOptions = remember {
-        listOf("Semua", "Punya Pesanan", "Ada Tagihan", "Belum Ada Pesanan")
+    val cityOptions = remember(clients, orders) {
+        val cities = (clients.map { it.city.trim() } + orders.map { it.city.trim() })
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sorted()
+        val hasBlankCity = clients.any { it.city.isBlank() }
+        buildList {
+            add("Semua")
+            addAll(cities)
+            if (hasBlankCity && cities.isNotEmpty()) add("Tanpa Kota")
+        }
     }
-    val cityOptions = remember(clients) {
-        listOf("Semua") + clients.map { it.city.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+    val monthOptions = remember(allClientMetrics) {
+        val pairs = allClientMetrics
+            .flatMap { it.parsedDates }
+            .distinctBy { it.monthYearKey }
+            .sortedBy { it.monthYearKey }
+            .map { it.monthYearKey to it.monthYearLabel() }
+        val hasUndated = allClientMetrics.any { it.parsedDates.isEmpty() }
+        buildList {
+            add("Semua" to "Semua")
+            addAll(pairs)
+            if (hasUndated && pairs.isNotEmpty()) add("Tanpa Tanggal" to "Tanpa Tanggal")
+        }
     }
+    val monthLabelByKey = remember(monthOptions) { monthOptions.toMap() }
 
-    val hasActiveFilter = selectedRoleFilter != "Semua" ||
-        selectedEventTypeFilter != "Semua" ||
-        selectedOrderStatusFilter != "Semua" ||
-        selectedCityFilter != "Semua" ||
-        searchQuery.isNotBlank()
+    val unpaidCount = remember(allClientMetrics) { allClientMetrics.count { it.remainingSum > 0L } }
+    val paidCount = remember(allClientMetrics) { allClientMetrics.count { it.activeOrders.isNotEmpty() && it.remainingSum == 0L } }
+    val withOrderCount = remember(allClientMetrics) { allClientMetrics.count { it.linkedOrders.isNotEmpty() } }
+    val noOrderCount = remember(allClientMetrics) { allClientMetrics.count { it.linkedOrders.isEmpty() } }
+    val upcomingCount = remember(allClientMetrics) { allClientMetrics.count { it.upcomingEventDaysLeft != null } }
+
+    val totalPortfolioValue = remember(allClientMetrics) { allClientMetrics.sumOf { it.totalValue } }
+    val totalPortfolioRemaining = remember(allClientMetrics) { allClientMetrics.sumOf { it.remainingSum } }
+    val totalPortfolioCollected = remember(allClientMetrics) { allClientMetrics.sumOf { it.collectedSum } }
+
+    val hasActiveFilter = filterCriteria.hasAnyFilterOrSearch
+    val activeFilterCount = filterCriteria.activeFilterBadgeCount
 
     val resetAllFilters = {
-        selectedRoleFilter = "Semua"
-        selectedEventTypeFilter = "Semua"
-        selectedOrderStatusFilter = "Semua"
-        selectedCityFilter = "Semua"
-        searchQuery = ""
+        filterCriteria = ClientFilterCriteria()
     }
 
-    val filteredClients = remember(
-        clients,
-        ordersByClientId,
-        searchQuery,
-        selectedRoleFilter,
-        selectedEventTypeFilter,
-        selectedOrderStatusFilter,
-        selectedCityFilter,
-    ) {
-        val q = searchQuery.trim().lowercase()
-        clients.filter { client ->
-            val clientOrders = ordersByClientId[client.id].orEmpty()
-            val activeOrders = clientOrders.filter { it.status != "Dibatalkan" }
-            val remainingSum = activeOrders.sumOf { it.remainingBalance }
-
-            val matchesRole = selectedRoleFilter == "Semua" || client.role.equals(selectedRoleFilter, ignoreCase = true)
-            val matchesEventType = selectedEventTypeFilter == "Semua" || client.eventType.equals(selectedEventTypeFilter, ignoreCase = true)
-            val matchesCity = selectedCityFilter == "Semua" || client.city.trim().equals(selectedCityFilter, ignoreCase = true)
-            val matchesOrderFilter = when (selectedOrderStatusFilter) {
-                "Punya Pesanan" -> clientOrders.isNotEmpty()
-                "Ada Tagihan" -> remainingSum > 0L
-                "Belum Ada Pesanan" -> clientOrders.isEmpty()
-                else -> true
-            }
-            val matchesQuery = q.isEmpty() ||
-                client.name.lowercase().contains(q) ||
-                client.phone.lowercase().contains(q) ||
-                client.email.lowercase().contains(q) ||
-                client.instagram.lowercase().contains(q) ||
-                client.city.lowercase().contains(q) ||
-                client.venueAddress.lowercase().contains(q) ||
-                client.primaryEventName.lowercase().contains(q)
-
-            matchesRole && matchesEventType && matchesCity && matchesOrderFilter && matchesQuery
-        }
+    val filteredMetrics = remember(allClientMetrics, filterCriteria) {
+        filterAndSortClientMetrics(allClientMetrics, filterCriteria)
+    }
+    val filteredClients = remember(filteredMetrics) {
+        filteredMetrics.map { it.client }
+    }
+    val filteredTotalValue = remember(filteredMetrics) {
+        filteredMetrics.sumOf { it.totalValue }
+    }
+    val filteredTotalRemaining = remember(filteredMetrics) {
+        filteredMetrics.sumOf { it.remainingSum }
     }
 
     val linkedOrderCount = remember(orders) { orders.count { it.clientId.isNotBlank() } }
     val mask: (Long) -> String = { amt -> if (amountsHidden) "IDR. •••••" else formatIdr(amt) }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 80.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 84.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        item(key = "clients_header") {
             NeoTopGreetingHeader(
                 badgeText = "${clients.size} Klien",
                 greetingTitle = "Daftar Klien",
@@ -204,134 +233,167 @@ fun ClientsListScreen(
                 onProfileClick = onProfileClick,
                 onSearchClick = {
                     showSearchBar = !showSearchBar
-                    if (!showSearchBar) searchQuery = ""
+                    if (!showSearchBar && filterCriteria.searchQuery.isNotEmpty()) {
+                        filterCriteria = filterCriteria.copy(searchQuery = "")
+                    }
                 },
                 isSearchActive = showSearchBar,
-                showVisibilityToggle = false,
+                showVisibilityToggle = true,
             )
         }
 
-        // Compact Summary & Quick Action Strip
-        item {
-            NeoGroupedCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${clients.size} Klien · $linkedOrderCount Pesanan",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "Pilih klien untuk otomatis isi data pesanan",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            onClick = onQuickNewOrder,
-                            shape = CircleShape,
-                            color = neoSoftButtonColor(),
-                            border = neoControlBorder(),
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 32.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = "Order",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
+        // Bold Gradient Client Portfolio Hero Card
+        item(key = "clients_hero") {
+            ClientPortfolioHeroCard(
+                totalClients = clients.size,
+                linkedOrderCount = linkedOrderCount,
+                totalPortfolioValue = totalPortfolioValue,
+                totalCollected = totalPortfolioCollected,
+                totalRemaining = totalPortfolioRemaining,
+                amountsHidden = amountsHidden,
+                mask = mask,
+                listState = listState,
+                onAddClientClick = onAddClientClick,
+                onQuickNewOrder = onQuickNewOrder,
+            )
+        }
+
+        // Interactive 3-Card Insights Shortcut Strip
+        if (clientsState is UiState.Success && clients.isNotEmpty()) {
+            item(key = "clients_insights") {
+                ClientQuickInsightsRow(
+                    unpaidCount = unpaidCount,
+                    paidCount = paidCount,
+                    upcomingCount = upcomingCount,
+                    isUnpaidActive = filterCriteria.orderStatus == "Ada Tagihan",
+                    isPaidActive = filterCriteria.orderStatus == "Lunas",
+                    isUpcomingActive = filterCriteria.sortOption == ClientSortOption.UPCOMING_EVENT,
+                    onToggleUnpaid = {
+                        val next = if (filterCriteria.orderStatus == "Ada Tagihan") "Semua" else "Ada Tagihan"
+                        filterCriteria = filterCriteria.copy(orderStatus = next)
+                    },
+                    onTogglePaid = {
+                        val next = if (filterCriteria.orderStatus == "Lunas") "Semua" else "Lunas"
+                        filterCriteria = filterCriteria.copy(orderStatus = next)
+                    },
+                    onToggleUpcoming = {
+                        val nextSort = if (filterCriteria.sortOption == ClientSortOption.UPCOMING_EVENT) {
+                            ClientSortOption.NEWEST
+                        } else {
+                            ClientSortOption.UPCOMING_EVENT
                         }
-                        Surface(
-                            onClick = onAddClientClick,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 32.dp)
-                                .testTag("clients_quick_add_btn"),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = "Klien",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                )
-                            }
-                        }
-                    }
-                }
+                        filterCriteria = filterCriteria.copy(sortOption = nextSort)
+                    },
+                )
             }
         }
 
         item {
             AnimatedVisibility(visible = showSearchBar) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text(
-                            text = "Cari nama pengantin, WhatsApp, kota...",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = filterCriteria.searchQuery,
+                        onValueChange = { filterCriteria = filterCriteria.copy(searchQuery = it) },
+                        placeholder = {
+                            Text(
+                                text = "Cari nama, WA, IG, kota, kode order...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        trailingIcon = {
+                            if (filterCriteria.searchQuery.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { filterCriteria = filterCriteria.copy(searchQuery = "") },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Hapus pencarian",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = NeoSurface,
+                            unfocusedContainerColor = NeoSurface,
+                            focusedBorderColor = NeoPrimary,
+                            unfocusedBorderColor = NeoInputBorder,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("clients_search_input"),
+                    )
+
+                    val hasBadge = activeFilterCount > 0
+                    val filterBtnShape = RoundedCornerShape(10.dp)
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 52.dp)
+                            .clip(filterBtnShape)
+                            .background(if (hasBadge) PrimaryBlueGradient else SolidColor(NeoSurface))
+                            .clickable { showFilterSheet = true }
+                            .testTag("clients_open_filter_sheet_button"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Surface(
+                            shape = filterBtnShape,
+                            color = Color.Transparent,
+                            border = if (hasBadge) null else BorderStroke(1.dp, NeoPrimary),
+                            modifier = Modifier.height(52.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Hapus pencarian",
+                                    imageVector = Icons.Rounded.Tune,
+                                    contentDescription = "Buka semua filter dan urutkan",
+                                    tint = if (hasBadge) Color.White else NeoPrimary,
                                     modifier = Modifier.size(18.dp),
                                 )
+                                Text(
+                                    text = "Filter",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (hasBadge) Color.White else NeoPrimary,
+                                )
+                                if (hasBadge) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = "$activeFilterCount",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            ),
+                                            color = NeoPrimary,
+                                        )
+                                    }
+                                }
                             }
                         }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("clients_search_input"),
-                )
+                    }
+                }
             }
         }
 
@@ -363,49 +425,174 @@ fun ClientsListScreen(
             }
 
             is UiState.Success -> {
+                // Quick Status Segment Pills with Live Counts
                 item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        NeoDropdownFilterChip(
-                            prefixLabel = "Peran",
-                            selectedValue = selectedRoleFilter,
-                            options = roleOptions,
-                            onSelected = { selectedRoleFilter = it },
-                            testTag = "clients_filter_role",
-                        )
-                        NeoDropdownFilterChip(
-                            prefixLabel = "Acara",
-                            selectedValue = selectedEventTypeFilter,
-                            options = eventTypeOptions,
-                            onSelected = { selectedEventTypeFilter = it },
-                            testTag = "clients_filter_event_type",
-                        )
-                        NeoDropdownFilterChip(
-                            prefixLabel = "Pesanan",
-                            selectedValue = selectedOrderStatusFilter,
-                            options = orderStatusOptions,
-                            onSelected = { selectedOrderStatusFilter = it },
-                            testTag = "clients_filter_order_status",
-                        )
-                        if (cityOptions.size > 1) {
-                            NeoDropdownFilterChip(
-                                prefixLabel = "Kota",
-                                selectedValue = selectedCityFilter,
-                                options = cityOptions,
-                                onSelected = { selectedCityFilter = it },
-                                testTag = "clients_filter_city",
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            listOf(
+                                Triple("Semua", clients.size, "semua"),
+                                Triple("Ada Tagihan", unpaidCount, "ada_tagihan"),
+                                Triple("Lunas", paidCount, "lunas"),
+                                Triple("Punya Pesanan", withOrderCount, "punya_pesanan"),
+                                Triple("Belum Ada Pesanan", noOrderCount, "belum_ada_pesanan"),
+                            ).forEach { (statusKey, count, tagSuffix) ->
+                                NeoFilterChip(
+                                    label = "$statusKey ($count)",
+                                    selected = filterCriteria.orderStatus == statusKey,
+                                    onClick = {
+                                        val next = if (filterCriteria.orderStatus == statusKey && statusKey != "Semua") {
+                                            "Semua"
+                                        } else {
+                                            statusKey
+                                        }
+                                        filterCriteria = filterCriteria.copy(orderStatus = next)
+                                    },
+                                    testTag = "clients_status_pill_$tagSuffix",
+                                )
+                            }
                         }
-                        if (hasActiveFilter) {
-                            NeoResetFilterChip(
-                                onClick = resetAllFilters,
-                                testTag = "clients_filter_reset",
+
+                        // Facet Dropdown Chips + Sort + Reset
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            NeoDropdownFilterChip(
+                                prefixLabel = "Urutkan",
+                                selectedValue = filterCriteria.sortOption.label,
+                                options = ClientSortOption.entries.map { it.label },
+                                defaultValue = ClientSortOption.NEWEST.label,
+                                onSelected = { chosenLabel ->
+                                    val picked = ClientSortOption.entries.firstOrNull { it.label == chosenLabel }
+                                        ?: ClientSortOption.NEWEST
+                                    filterCriteria = filterCriteria.copy(sortOption = picked)
+                                },
+                                testTag = "clients_filter_sort",
                             )
+                            NeoDropdownFilterChip(
+                                prefixLabel = "Acara",
+                                selectedValue = filterCriteria.eventType,
+                                options = eventTypeOptions,
+                                onSelected = { filterCriteria = filterCriteria.copy(eventType = it) },
+                                testTag = "clients_filter_event_type",
+                            )
+                            NeoDropdownFilterChip(
+                                prefixLabel = "Peran",
+                                selectedValue = filterCriteria.role,
+                                options = roleOptions,
+                                onSelected = { filterCriteria = filterCriteria.copy(role = it) },
+                                testTag = "clients_filter_role",
+                            )
+                            if (cityOptions.size > 1) {
+                                NeoDropdownFilterChip(
+                                    prefixLabel = "Kota",
+                                    selectedValue = filterCriteria.city,
+                                    options = cityOptions,
+                                    onSelected = { filterCriteria = filterCriteria.copy(city = it) },
+                                    testTag = "clients_filter_city",
+                                )
+                            }
+                            if (monthOptions.size > 1) {
+                                NeoDropdownFilterChip(
+                                    prefixLabel = "Bulan",
+                                    selectedValue = filterCriteria.eventMonthKey,
+                                    options = monthOptions.map { it.first },
+                                    optionLabel = { key -> monthLabelByKey[key] ?: key },
+                                    onSelected = { filterCriteria = filterCriteria.copy(eventMonthKey = it) },
+                                    testTag = "clients_filter_month",
+                                )
+                            }
+                            NeoDropdownFilterChip(
+                                prefixLabel = "Kontak",
+                                selectedValue = filterCriteria.contactFilter,
+                                options = ClientFilterCatalog.contactFilterOptions,
+                                onSelected = { filterCriteria = filterCriteria.copy(contactFilter = it) },
+                                testTag = "clients_filter_contact",
+                            )
+                            NeoDropdownFilterChip(
+                                prefixLabel = "Pesanan",
+                                selectedValue = filterCriteria.orderStatus,
+                                options = ClientFilterCatalog.orderStatusOptions,
+                                onSelected = { filterCriteria = filterCriteria.copy(orderStatus = it) },
+                                testTag = "clients_filter_order_status",
+                            )
+                            if (hasActiveFilter) {
+                                NeoResetFilterChip(
+                                    onClick = resetAllFilters,
+                                    testTag = "clients_filter_reset",
+                                )
+                            }
+                        }
+
+                        // Active Filter Removable Tags
+                        if (activeFilterCount > 0) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (filterCriteria.sortOption != ClientSortOption.NEWEST) {
+                                    ClientActiveFilterTag(
+                                        label = "Urut: ${filterCriteria.sortOption.label}",
+                                        onRemove = { filterCriteria = filterCriteria.copy(sortOption = ClientSortOption.NEWEST) },
+                                        testTag = "active_filter_sort",
+                                    )
+                                }
+                                if (filterCriteria.orderStatus != "Semua") {
+                                    ClientActiveFilterTag(
+                                        label = filterCriteria.orderStatus,
+                                        onRemove = { filterCriteria = filterCriteria.copy(orderStatus = "Semua") },
+                                        testTag = "active_filter_order_status",
+                                    )
+                                }
+                                if (filterCriteria.eventType != "Semua") {
+                                    ClientActiveFilterTag(
+                                        label = "Acara: ${filterCriteria.eventType}",
+                                        onRemove = { filterCriteria = filterCriteria.copy(eventType = "Semua") },
+                                        testTag = "active_filter_event_type",
+                                    )
+                                }
+                                if (filterCriteria.role != "Semua") {
+                                    ClientActiveFilterTag(
+                                        label = "Peran: ${filterCriteria.role}",
+                                        onRemove = { filterCriteria = filterCriteria.copy(role = "Semua") },
+                                        testTag = "active_filter_role",
+                                    )
+                                }
+                                if (filterCriteria.city != "Semua") {
+                                    ClientActiveFilterTag(
+                                        label = "Kota: ${filterCriteria.city}",
+                                        onRemove = { filterCriteria = filterCriteria.copy(city = "Semua") },
+                                        testTag = "active_filter_city",
+                                    )
+                                }
+                                if (filterCriteria.eventMonthKey != "Semua") {
+                                    val mLabel = monthLabelByKey[filterCriteria.eventMonthKey] ?: filterCriteria.eventMonthKey
+                                    ClientActiveFilterTag(
+                                        label = "Bulan: $mLabel",
+                                        onRemove = { filterCriteria = filterCriteria.copy(eventMonthKey = "Semua") },
+                                        testTag = "active_filter_month",
+                                    )
+                                }
+                                if (filterCriteria.contactFilter != "Semua") {
+                                    ClientActiveFilterTag(
+                                        label = filterCriteria.contactFilter,
+                                        onRemove = { filterCriteria = filterCriteria.copy(contactFilter = "Semua") },
+                                        testTag = "active_filter_contact",
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -423,10 +610,24 @@ fun ClientsListScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = "${filteredClients.size} dari ${clients.size} klien",
+                                text = buildString {
+                                    append("${filteredClients.size} dari ${clients.size} klien")
+                                    if (filteredTotalValue > 0L) {
+                                        append(" · Nilai ${mask(filteredTotalValue)}")
+                                    }
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                            if (filteredTotalRemaining > 0L) {
+                                Text(
+                                    text = "Sisa tagihan segmen ini: ${mask(filteredTotalRemaining)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = NeoWarningDark,
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         NeoViewModeToggle(
@@ -529,7 +730,7 @@ fun ClientsListScreen(
                                         val total = ordersByClientId[c.id].orEmpty()
                                             .filter { o -> o.status != "Dibatalkan" }
                                             .sumOf { o -> o.totalAfterPromo }
-                                        if (total > 0L) NeoEmerald else null
+                                        if (total > 0L) NeoSuccessDark else null
                                     },
                                     value = { c ->
                                         val total = ordersByClientId[c.id].orEmpty()
@@ -547,7 +748,7 @@ fun ClientsListScreen(
                                         val rem = ordersByClientId[c.id].orEmpty()
                                             .filter { o -> o.status != "Dibatalkan" }
                                             .sumOf { o -> o.remainingBalance }
-                                        if (rem > 0L) NeoAmber else null
+                                        if (rem > 0L) NeoWarningDark else null
                                     },
                                     value = { c ->
                                         val rem = ordersByClientId[c.id].orEmpty()
@@ -570,35 +771,25 @@ fun ClientsListScreen(
                             testTagPrefix = "clients",
                             tableTitle = "Tabel Data Klien Lengkap",
                         )
-                    } else {
-                        NeoGroupedCard {
-                            filteredClients.forEachIndexed { idx, client ->
-                                val linkedCount = ordersByClientId[client.id].orEmpty().size
-                                NeoListRowItem(
-                                    icon = Icons.Rounded.Person,
-                                    iconTint = Color.White,
-                                    iconBg = NeoViolet,
-                                    title = client.name,
-                                    badgeText = client.role.takeIf { it.isNotBlank() },
-                                    subtitle = listOf(client.phone, client.city.ifBlank { client.eventType })
-                                        .filter { it.isNotBlank() }
-                                        .joinToString(" · "),
-                                    trailingAmount = if (linkedCount > 0) "$linkedCount pesanan" else client.eventType,
-                                    onClick = { onOpenClientDetail(client) },
-                                    testTag = "client_row_${idx}",
-                                )
-                                if (idx < filteredClients.lastIndex) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 14.dp),
-                                        color = neoDividerColor(),
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
 
-                item {
+                if (!isTableView && filteredMetrics.isNotEmpty()) {
+                    itemsIndexed(
+                        items = filteredMetrics,
+                        key = { _, entry -> entry.client.id.ifBlank { entry.client.name } },
+                    ) { idx, entry ->
+                        ClientRichCard(
+                            entry = entry,
+                            index = idx,
+                            mask = mask,
+                            onOpenDetail = { onOpenClientDetail(entry.client) },
+                            onCreateOrder = { onCreateOrderForClient(entry.client) },
+                        )
+                    }
+                }
+
+                item(key = "clients_add_bottom_btn") {
                     NeoFullWidthSoftButton(
                         text = "Tambah Klien Baru",
                         icon = Icons.Rounded.Add,
@@ -608,6 +799,33 @@ fun ClientsListScreen(
                 }
             }
         }
+    }
+
+    ScrollToTopPillButton(
+        visible = showScrollTop,
+        onClick = {
+            coroutineScope.launch { listState.animateScrollToItem(0) }
+        },
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(end = 16.dp, bottom = 16.dp),
+    )
+    }
+
+    if (showFilterSheet) {
+        ClientsFilterBottomSheet(
+            initialCriteria = filterCriteria,
+            allMetrics = allClientMetrics,
+            roleOptions = roleOptions,
+            eventTypeOptions = eventTypeOptions,
+            cityOptions = cityOptions,
+            monthOptions = monthOptions,
+            onApply = { updated ->
+                filterCriteria = updated
+                showFilterSheet = false
+            },
+            onDismiss = { showFilterSheet = false },
+        )
     }
 }
 
@@ -625,9 +843,10 @@ fun ClientDetailScreen(
     val context = LocalContext.current
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    val totalValue = remember(linkedOrders) {
-        linkedOrders.filter { it.status != "Dibatalkan" }.sumOf { it.totalAfterPromo }
-    }
+    val activeOrders = remember(linkedOrders) { linkedOrders.filter { it.status != "Dibatalkan" } }
+    val totalValue = remember(activeOrders) { activeOrders.sumOf { it.totalAfterPromo } }
+    val remainingValue = remember(activeOrders) { activeOrders.sumOf { it.remainingBalance } }
+    val collectedValue = (totalValue - remainingValue).coerceAtLeast(0L)
 
     Box(
         modifier = Modifier
@@ -677,29 +896,59 @@ fun ClientDetailScreen(
                         )
                         if (linkedOrders.isNotEmpty()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = NeoIndigoBg,
-                                    border = BorderStroke(1.dp, NeoIndigoBorder),
-                                ) {
-                                    Text(
-                                        text = "${linkedOrders.size} Pesanan",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = NeoIndigo,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                NeoSolidBadge(
+                                    text = "${linkedOrders.size} Pesanan",
+                                    variant = NeoBadgeVariant.ACTIVE,
+                                )
+                                NeoSolidBadge(
+                                    text = formatIdr(totalValue),
+                                    variant = NeoBadgeVariant.SUCCESS,
+                                )
+                                if (remainingValue > 0L) {
+                                    NeoSolidBadge(
+                                        text = "Sisa ${formatIdr(remainingValue)}",
+                                        variant = NeoBadgeVariant.PENDING,
                                     )
                                 }
+                            }
+                            if (totalValue > 0L) {
+                                val paidRatio = (collectedValue.toFloat() / totalValue.toFloat()).coerceIn(0f, 1f)
                                 Surface(
-                                    shape = CircleShape,
-                                    color = NeoEmeraldBg,
-                                    border = BorderStroke(1.dp, NeoEmeraldBorder),
+                                    color = NeoSecondaryBackground,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, NeoBorder),
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text(
-                                        text = formatIdr(totalValue),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = NeoEmeraldInk,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                    )
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                text = "Terbayar ${formatIdr(collectedValue)}",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = NeoSuccessDark,
+                                            )
+                                            Text(
+                                                text = if (remainingValue > 0L) "Sisa ${formatIdr(remainingValue)}" else "Lunas 100%",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = if (remainingValue > 0L) NeoWarningDark else NeoSuccessDark,
+                                            )
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { paidRatio },
+                                            color = if (remainingValue == 0L) NeoSuccessDark else NeoPrimary,
+                                            trackColor = NeoBorder,
+                                            strokeCap = StrokeCap.Round,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .clip(CircleShape),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -747,7 +996,8 @@ fun ClientDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         ClientInfoPair("Jenis Pengantin / Peran", client.role)
-                        ClientInfoPair("Jenis & Tanggal Acara", "${client.eventType} · ${client.eventDate.ifBlank { "-" }}")
+                        val formattedDate = if (client.eventDate.isBlank()) "-" else formatIndonesianDate(client.eventDate)
+                        ClientInfoPair("Jenis & Tanggal Acara", "${client.eventType} · $formattedDate")
                         ClientInfoPair("Kota / Wilayah", client.city)
                         ClientInfoPair("Alamat Venue / Lokasi Acara", client.venueAddress)
                         ClientInfoPair("Alamat Rumah (Pengiriman Album/Cetak)", client.homeAddress)
@@ -798,23 +1048,16 @@ fun ClientDetailScreen(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Hapus Klien?") },
-            text = { Text("Profil ${client.name} akan dihapus dari daftar klien.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteDialog = false
-                        onDeleteClient(client)
-                    },
-                ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error)
-                }
+        NeoConfirmDialog(
+            title = "Hapus Klien?",
+            message = "Profil ${client.name} akan dihapus dari daftar klien.",
+            confirmLabel = "Hapus",
+            isDanger = true,
+            onConfirm = {
+                showDeleteDialog = false
+                onDeleteClient(client)
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Batal") }
-            },
+            onDismiss = { showDeleteDialog = false },
         )
     }
 }
@@ -990,20 +1233,26 @@ fun ClientFormScreen(
 
                 if (validationError != null) {
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(14.dp),
+                        color = NeoDanger,
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = validationError ?: "",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = Color.White,
                             modifier = Modifier.padding(12.dp),
                         )
                     }
                 }
 
-                Button(
+                NeoPrimaryButton(
+                    text = if (isEditing) "Simpan Perubahan Klien" else "Simpan Klien Baru",
+                    size = NeoButtonSize.LARGE,
+                    enabled = !isSaving,
+                    isLoading = isSaving,
+                    fillMaxWidth = true,
+                    testTag = "save_client_button",
                     onClick = {
                         validationError = when {
                             name.isBlank() -> "Nama Klien / Pengantin wajib diisi."
@@ -1032,30 +1281,7 @@ fun ClientFormScreen(
                             )
                         }
                     },
-                    enabled = !isSaving,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("save_client_button"),
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text(
-                            text = if (isEditing) "Simpan Perubahan Klien" else "Simpan Klien Baru",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        )
-                    }
-                }
+                )
 
                 Spacer(modifier = Modifier.height(20.dp))
             }

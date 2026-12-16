@@ -22,20 +22,47 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.util.UUID
 
-class StudioRepository {
+class StudioRepository(
+    private val localStore: StudioLocalStore? = null,
+) {
 
-    private val _clients = MutableStateFlow(seedClients())
-    private val _packages = MutableStateFlow(seedPackages())
-    private val _promos = MutableStateFlow(seedPromos())
-    private val _orders = MutableStateFlow(seedOrders())
-    private val _leads = MutableStateFlow(seedLeads())
-    private val _profile = MutableStateFlow(seedProfile())
-    private val _cards = MutableStateFlow(seedCards())
-    private val _pockets = MutableStateFlow(seedPockets())
-    private val _transactions = MutableStateFlow(seedTransactions())
-    private val _teamMembers = MutableStateFlow(seedTeamMembers())
-    private val _teamPayments = MutableStateFlow(seedTeamPayments())
-    private val _chatTemplates = MutableStateFlow(seedChatTemplates())
+    private val initialSnapshot: StudioSnapshot? = localStore?.load()
+
+    private val _clients = MutableStateFlow(initialSnapshot?.clients ?: seedClients())
+    private val _packages = MutableStateFlow(initialSnapshot?.packages ?: seedPackages())
+    private val _promos = MutableStateFlow(initialSnapshot?.promos ?: seedPromos())
+    private val _orders = MutableStateFlow(initialSnapshot?.orders ?: seedOrders())
+    private val _leads = MutableStateFlow(initialSnapshot?.leads ?: seedLeads())
+    private val _profile = MutableStateFlow(initialSnapshot?.profile ?: seedProfile())
+    private val _cards = MutableStateFlow(initialSnapshot?.cards ?: seedCards())
+    private val _pockets = MutableStateFlow(initialSnapshot?.pockets ?: seedPockets())
+    private val _transactions = MutableStateFlow(initialSnapshot?.transactions ?: seedTransactions())
+    private val _teamMembers = MutableStateFlow(initialSnapshot?.teamMembers ?: seedTeamMembers())
+    private val _teamPayments = MutableStateFlow(initialSnapshot?.teamPayments ?: seedTeamPayments())
+    private val _chatTemplates = MutableStateFlow(initialSnapshot?.chatTemplates ?: seedChatTemplates())
+
+    val isPersistenceActive: Boolean
+        get() = localStore != null
+
+    private fun persistSnapshot() {
+        val store = localStore ?: return
+        store.save(
+            StudioSnapshot(
+                profile = _profile.value,
+                clients = _clients.value,
+                packages = _packages.value,
+                promos = _promos.value,
+                orders = _orders.value,
+                leads = _leads.value,
+                cards = _cards.value,
+                pockets = _pockets.value,
+                transactions = _transactions.value,
+                teamMembers = _teamMembers.value,
+                teamPayments = _teamPayments.value,
+                chatTemplates = _chatTemplates.value,
+            )
+        )
+    }
 
     fun observeOrders(): Flow<List<StudioOrder>> = _orders.asStateFlow()
 
@@ -74,6 +101,8 @@ class StudioRepository {
         _teamMembers.value = seedTeamMembers()
         _teamPayments.value = seedTeamPayments()
         _chatTemplates.value = seedChatTemplates()
+        localStore?.clear()
+        persistSnapshot()
     }
 
     private fun adjustCardBalance(cardId: String, delta: Long) {
@@ -179,7 +208,7 @@ class StudioRepository {
                 )
                 _cards.update { list -> list.map { if (it.id == card.id) updated else it } }
                 card.id
-            }
+            }.also { persistSnapshot() }
         }
     }
 
@@ -190,6 +219,7 @@ class StudioRepository {
             _pockets.update { list ->
                 list.map { if (it.linkedCardId == cardId) it.copy(linkedCardId = "") else it }
             }
+            persistSnapshot()
         }
     }
 
@@ -216,7 +246,7 @@ class StudioRepository {
                 )
                 _pockets.update { list -> list.map { if (it.id == pocket.id) updated else it } }
                 pocket.id
-            }
+            }.also { persistSnapshot() }
         }
     }
 
@@ -224,6 +254,7 @@ class StudioRepository {
         return runCatching {
             require(pocketId.isNotBlank()) { "ID kantong tidak valid." }
             _pockets.update { list -> list.filterNot { it.id == pocketId } }
+            persistSnapshot()
         }
     }
 
@@ -279,6 +310,7 @@ class StudioRepository {
             )
             applyTransactionEffect(tx, +1)
             _transactions.update { listOf(tx) + it }
+            persistSnapshot()
             tx.id
         }
     }
@@ -302,6 +334,11 @@ class StudioRepository {
             val previousOrder = if (order.id.isNotBlank()) _orders.value.firstOrNull { it.id == order.id } else null
             val previousReceived = previousOrder?.settlementReceived ?: 0L
             val paymentDelta = (order.settlementReceived - previousReceived).coerceAtLeast(0L)
+            val effectiveSettlementDate = if (order.settlementReceived > 0L && order.settlementDate.isBlank()) {
+                todayFormattedDate()
+            } else {
+                order.settlementDate.trim()
+            }
 
             val savedId = if (order.id.isBlank()) {
                 val newId = "ord_${UUID.randomUUID().toString().take(8)}"
@@ -309,13 +346,17 @@ class StudioRepository {
                     id = newId,
                     orderNumber = resolvedOrderNumber,
                     orderDate = order.orderDate.ifBlank { todayFormattedDate() },
+                    settlementDate = effectiveSettlementDate,
                     createdAt = now,
                     updatedAt = now,
                 )
                 _orders.update { listOf(created) + it }
                 newId
             } else {
-                val updated = order.copy(updatedAt = now)
+                val updated = order.copy(
+                    settlementDate = effectiveSettlementDate,
+                    updatedAt = now,
+                )
                 _orders.update { list ->
                     list.map { if (it.id == order.id) updated else it }
                 }
@@ -333,7 +374,7 @@ class StudioRepository {
                     title = "${if (isFull) "Pelunasan" else "Pembayaran"} ${order.eventName}",
                     category = if (isFull) "Pelunasan" else "DP / Uang Muka",
                     amount = paymentDelta,
-                    date = order.settlementDate.ifBlank { todayFormattedDate() },
+                    date = effectiveSettlementDate.ifBlank { todayFormattedDate() },
                     paymentMethod = resolveDestinationLabel(effectiveCardId, syncPaymentPocketId),
                     cardId = effectiveCardId,
                     pocketId = syncPaymentPocketId,
@@ -347,6 +388,7 @@ class StudioRepository {
                 _transactions.update { listOf(tx) + it }
             }
 
+            persistSnapshot()
             savedId
         }
     }
@@ -408,6 +450,7 @@ class StudioRepository {
                 applyTransactionEffect(tx, +1)
                 _transactions.update { listOf(tx) + it }
             }
+            persistSnapshot()
         }
     }
 
@@ -424,6 +467,7 @@ class StudioRepository {
                     }
                 }
             }
+            persistSnapshot()
         }
     }
 
@@ -453,12 +497,14 @@ class StudioRepository {
             _orders.update { list ->
                 list.map { if (it.id == orderId) updatedOrder else it }
             }
+            persistSnapshot()
         }
     }
 
     suspend fun deleteOrder(orderId: String): Result<Unit> {
         return runCatching {
             _orders.update { list -> list.filterNot { it.id == orderId } }
+            persistSnapshot()
         }
     }
 
@@ -478,13 +524,19 @@ class StudioRepository {
                     list.map { if (it.id == client.id) updated else it }.sortedBy { c -> c.name.lowercase() }
                 }
                 client.id
-            }
+            }.also { persistSnapshot() }
         }
     }
 
     suspend fun deleteClient(clientId: String): Result<Unit> {
         return runCatching {
             _clients.update { list -> list.filterNot { it.id == clientId } }
+            _orders.update { list ->
+                list.map { order ->
+                    if (order.clientId == clientId) order.copy(clientId = "") else order
+                }
+            }
+            persistSnapshot()
         }
     }
 
@@ -505,13 +557,14 @@ class StudioRepository {
                     list.map { if (it.id == pkg.id) updated else it }
                 }
                 pkg.id
-            }
+            }.also { persistSnapshot() }
         }
     }
 
     suspend fun deletePackage(packageId: String): Result<Unit> {
         return runCatching {
             _packages.update { list -> list.filterNot { it.id == packageId } }
+            persistSnapshot()
         }
     }
 
@@ -539,7 +592,7 @@ class StudioRepository {
                     list.map { if (it.id == promo.id) updated else it }
                 }
                 promo.id
-            }
+            }.also { persistSnapshot() }
         }
     }
 
@@ -549,12 +602,14 @@ class StudioRepository {
             _promos.update { list ->
                 list.map { if (it.id == promoId) it.copy(active = active, updatedAt = now) else it }
             }
+            persistSnapshot()
         }
     }
 
     suspend fun deletePromo(promoId: String): Result<Unit> {
         return runCatching {
             _promos.update { list -> list.filterNot { it.id == promoId } }
+            persistSnapshot()
         }
     }
 
@@ -572,10 +627,14 @@ class StudioRepository {
             } else {
                 val updated = lead.copy(updatedAt = now)
                 _leads.update { list ->
-                    list.map { if (it.id == lead.id) updated else it }
+                    if (list.any { it.id == lead.id }) {
+                        list.map { if (it.id == lead.id) updated else it }
+                    } else {
+                        listOf(updated) + list
+                    }
                 }
                 lead.id
-            }
+            }.also { persistSnapshot() }
         }
     }
 
@@ -586,19 +645,27 @@ class StudioRepository {
             _leads.update { list ->
                 list.map { if (it.id == leadId) it.copy(stage = stage, updatedAt = now) else it }
             }
+            persistSnapshot()
         }
     }
 
     suspend fun deleteLead(leadId: String): Result<Unit> {
         return runCatching {
             _leads.update { list -> list.filterNot { it.id == leadId } }
+            persistSnapshot()
         }
     }
 
     suspend fun convertLeadToClient(lead: StudioLead): Result<StudioClient> {
         return runCatching {
             val now = System.currentTimeMillis()
-            val newClient = StudioClient(
+            val normalizedPhone = com.example.data.model.normalizeWhatsappNumber(lead.phone)
+            val existingClient = _clients.value.firstOrNull { client ->
+                val clientWa = com.example.data.model.normalizeWhatsappNumber(client.phone)
+                (normalizedPhone.isNotBlank() && clientWa == normalizedPhone) ||
+                    client.name.trim().equals(lead.name.trim(), ignoreCase = true)
+            }
+            val resolvedClient = existingClient ?: StudioClient(
                 id = "cli_${UUID.randomUUID().toString().take(8)}",
                 name = lead.name,
                 phone = lead.phone,
@@ -611,12 +678,14 @@ class StudioRepository {
                 notes = lead.notes,
                 createdAt = now,
                 updatedAt = now,
-            )
-            _clients.update { (listOf(newClient) + it).sortedBy { c -> c.name.lowercase() } }
+            ).also { created ->
+                _clients.update { (listOf(created) + it).sortedBy { c -> c.name.lowercase() } }
+            }
             _leads.update { list ->
                 list.map { if (it.id == lead.id) it.copy(stage = "Deal", updatedAt = now) else it }
             }
-            newClient
+            persistSnapshot()
+            resolvedClient
         }
     }
 
@@ -625,6 +694,7 @@ class StudioRepository {
             require(profile.studioName.isNotBlank()) { "Nama studio wajib diisi." }
             require(profile.ownerName.isNotBlank()) { "Nama pemilik wajib diisi." }
             _profile.value = profile
+            persistSnapshot()
         }
     }
 
@@ -672,7 +742,7 @@ class StudioRepository {
                     list.map { if (it.id == tx.id) updated else it }
                 }
                 tx.id
-            }
+            }.also { persistSnapshot() }
         }
     }
 
@@ -683,6 +753,7 @@ class StudioRepository {
                 applyTransactionEffect(existing, -1)
             }
             _transactions.update { list -> list.filterNot { it.id == txId } }
+            persistSnapshot()
         }
     }
 
@@ -704,7 +775,7 @@ class StudioRepository {
                     list.map { if (it.id == member.id) updated else it }.sortedBy { m -> m.name.lowercase() }
                 }
                 member.id
-            }
+            }.also { persistSnapshot() }
         }
     }
 
@@ -721,6 +792,7 @@ class StudioRepository {
                     }
                 }
             }
+            persistSnapshot()
         }
     }
 
@@ -732,6 +804,11 @@ class StudioRepository {
             require(payment.memberName.isNotBlank()) { "Pilih anggota tim atau vendor terlebih dahulu." }
             require(payment.amount > 0L) { "Nominal pembayaran harus lebih dari Rp 0." }
             val now = System.currentTimeMillis()
+            val existing = if (payment.id.isNotBlank()) {
+                _teamPayments.value.firstOrNull { it.id == payment.id }
+            } else {
+                null
+            }
             val normalizedStatus = if (payment.status in StudioCatalogConstants.teamPaymentStatuses) {
                 payment.status
             } else {
@@ -765,7 +842,11 @@ class StudioRepository {
                 payment.id
             }
 
-            if (syncExpenseToFinance && normalizedStatus == "Lunas") {
+            // Guard against duplicate finance deductions when editing an already-Lunas payment
+            val shouldSyncExpense = syncExpenseToFinance &&
+                normalizedStatus == "Lunas" &&
+                (existing == null || existing.status != "Lunas")
+            if (shouldSyncExpense) {
                 val expenseCategory = if (payment.memberCategory == "Vendor") {
                     "Sewa Alat & Studio"
                 } else {
@@ -805,6 +886,7 @@ class StudioRepository {
                 _transactions.update { listOf(newTx) + it }
             }
 
+            persistSnapshot()
             savedId
         }
     }
@@ -812,6 +894,7 @@ class StudioRepository {
     suspend fun deleteTeamPayment(paymentId: String): Result<Unit> {
         return runCatching {
             _teamPayments.update { list -> list.filterNot { it.id == paymentId } }
+            persistSnapshot()
         }
     }
 
@@ -841,13 +924,14 @@ class StudioRepository {
                     list.map { if (it.id == template.id) updated else it }
                 }
                 template.id
-            }
+            }.also { persistSnapshot() }
         }
     }
 
     suspend fun deleteChatTemplate(templateId: String): Result<Unit> {
         return runCatching {
             _chatTemplates.update { list -> list.filterNot { it.id == templateId } }
+            persistSnapshot()
         }
     }
 
@@ -998,7 +1082,53 @@ class StudioRepository {
             ),
         )
 
-        private fun seedLeads(): List<StudioLead> = emptyList()
+        private fun seedLeads(): List<StudioLead> = listOf(
+            StudioLead(
+                id = "led_hana_fajar",
+                name = "Hana & Fajar",
+                phone = "081277665544",
+                instagram = "@hanafajar",
+                source = "Instagram",
+                stage = "Penawaran",
+                eventType = "Wedding",
+                estimatedDate = "22/05/2027",
+                city = "Jakarta Selatan",
+                estimatedBudget = 12_500_000L,
+                interestedPackage = "Wedding Standard 2027",
+                followUpDate = "12/20/2026",
+                notes = "Minta penawaran paket akad + resepsi + photobooth 3 jam.",
+            ),
+            StudioLead(
+                id = "led_rania_bima",
+                name = "Rania & Bima",
+                phone = "081344556677",
+                instagram = "@raniabima",
+                source = "Website",
+                stage = "Survey / Meet",
+                eventType = "Pre-Wedding",
+                estimatedDate = "10/03/2027",
+                city = "Bandung",
+                estimatedBudget = 6_000_000L,
+                interestedPackage = "Pre-Wedding 2026",
+                followUpDate = "12/18/2026",
+                notes = "Survey lokasi outdoor Lembang minggu ini.",
+            ),
+            StudioLead(
+                id = "led_farah_ilham",
+                name = "Farah & Ilham",
+                phone = "085611223344",
+                instagram = "@farahilham",
+                source = "WhatsApp",
+                stage = "Baru",
+                eventType = "Lamaran",
+                estimatedDate = "18/02/2027",
+                city = "Tangerang",
+                estimatedBudget = 4_500_000L,
+                interestedPackage = "Intimate Session",
+                followUpDate = "12/16/2026",
+                notes = "Tanya ketersediaan tanggal lamaran pagi & cetak album.",
+            ),
+        )
         private fun seedClients(): List<StudioClient> = listOf(
             StudioClient(
                 id = "cli_aisyah",

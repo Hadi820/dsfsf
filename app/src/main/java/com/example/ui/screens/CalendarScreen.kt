@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,22 +62,26 @@ import com.example.data.model.StudioProfile
 import com.example.data.model.formatIdr
 import com.example.data.model.normalizeWhatsappNumber
 import com.example.data.model.parseStudioDateParts
+import androidx.compose.foundation.border
+import com.example.ui.components.NeoButtonSize
 import com.example.ui.components.NeoDropdownFilterChip
 import com.example.ui.components.NeoGroupedCard
+import com.example.ui.components.NeoOutlineButton
+import com.example.ui.components.NeoPrimaryButton
 import com.example.ui.components.NeoResetFilterChip
 import com.example.ui.components.NeoSectionHeader
 import com.example.ui.components.NeoTopGreetingHeader
-import com.example.ui.theme.CardPlatinumBottom
-import com.example.ui.theme.NeoAmber
+import com.example.ui.components.StatusPillChip
+import com.example.ui.theme.NeoBorder
 import com.example.ui.theme.NeoEmerald
-import com.example.ui.theme.NeoIndigo
-import com.example.ui.theme.NeoRed
+import com.example.ui.theme.NeoHeadingText
+import com.example.ui.theme.NeoPrimary
+import com.example.ui.theme.NeoPrimaryText
+import com.example.ui.theme.NeoSecondaryBackground
 import com.example.ui.theme.NeoViolet
-import com.example.ui.theme.NeoVioletBg
+import com.example.ui.theme.PrimaryBlueGradient
 import com.example.ui.theme.neoControlBorder
 import com.example.ui.theme.neoDividerColor
-import com.example.ui.theme.neoSoftButtonColor
-import com.example.ui.theme.neoSoftMutedColor
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -89,6 +94,7 @@ fun CalendarScreen(
     onToggleAmountsHidden: () -> Unit,
     onProfileClick: () -> Unit,
     onOpenOrderDetail: (StudioOrder) -> Unit,
+    onCreateOrderOnDate: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     var calendarInstance by remember { mutableStateOf(Calendar.getInstance()) }
@@ -173,6 +179,9 @@ fun CalendarScreen(
     }
 
     val monthTotalRevenue = remember(monthOrders) { monthOrders.sumOf { it.totalAfterPromo } }
+    val selectedDateFormatted = remember(currentYear, currentMonth, selectedDay) {
+        String.format(Locale.US, "%02d/%02d/%04d", currentMonth + 1, selectedDay, currentYear)
+    }
     val mask: (Long) -> String = { amt -> if (amountsHidden) "IDR. •••••" else formatIdr(amt) }
 
     val todayCal = Calendar.getInstance()
@@ -236,28 +245,23 @@ fun CalendarScreen(
             }
         }
 
-        // Monthly Summary Banner Card (Royal Indigo Gradient Anchor)
+        // Monthly Summary Banner Card (Bold Primary Blue Gradient)
         item(key = "month_summary") {
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = Color.Transparent,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                shadowElevation = 3.dp,
+                shadowElevation = 5.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(NeoIndigo, CardPlatinumBottom),
-                            ),
-                        ),
+                        .background(PrimaryBlueGradient),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -265,7 +269,7 @@ fun CalendarScreen(
                             Text(
                                 text = "Agenda $monthShortName $currentYear",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.80f),
+                                color = Color.White.copy(alpha = 0.90f),
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
@@ -278,13 +282,13 @@ fun CalendarScreen(
                             Text(
                                 text = "Total Nilai Acara",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.80f),
+                                color = Color.White.copy(alpha = 0.90f),
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = mask(monthTotalRevenue),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = Color(0xFF6EE7B7),
+                                color = Color.White,
                             )
                         }
                     }
@@ -333,24 +337,17 @@ fun CalendarScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             if (!isCurrentMonth) {
-                                Surface(
+                                NeoOutlineButton(
+                                    text = "Hari Ini",
                                     onClick = {
                                         val now = Calendar.getInstance()
                                         calendarInstance = now
                                         selectedDay = now.get(Calendar.DAY_OF_MONTH)
                                     },
-                                    shape = CircleShape,
-                                    color = neoSoftButtonColor(),
-                                    border = neoControlBorder(),
-                                    modifier = Modifier.testTag("calendar_today_btn"),
-                                ) {
-                                    Text(
-                                        text = "Hari Ini",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    )
-                                }
+                                    size = NeoButtonSize.SMALL,
+                                    fillMaxWidth = false,
+                                    testTag = "calendar_today_btn",
+                                )
                             }
                         }
 
@@ -413,14 +410,21 @@ fun CalendarScreen(
 
                                             Box(
                                                 modifier = Modifier
-                                                    .size(34.dp)
-                                                    .clip(CircleShape)
+                                                    .size(36.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
                                                     .background(
                                                         when {
-                                                            isSelected -> MaterialTheme.colorScheme.primary
-                                                            hasEvents -> NeoVioletBg
-                                                            isToday -> neoSoftMutedColor()
+                                                            isSelected -> NeoPrimary
+                                                            hasEvents -> NeoViolet
+                                                            isToday -> NeoSecondaryBackground
                                                             else -> Color.Transparent
+                                                        }
+                                                    )
+                                                    .then(
+                                                        if (isToday && !isSelected && !hasEvents) {
+                                                            Modifier.border(1.dp, NeoPrimary, RoundedCornerShape(10.dp))
+                                                        } else {
+                                                            Modifier
                                                         }
                                                     )
                                                     .clickable { selectedDay = dayIndex },
@@ -434,22 +438,21 @@ fun CalendarScreen(
                                                         text = dayIndex.toString(),
                                                         style = MaterialTheme.typography.bodySmall.copy(
                                                             fontWeight = if (isSelected || isToday || hasEvents) FontWeight.Bold else FontWeight.Medium,
-                                                            fontSize = 11.sp,
+                                                            fontSize = 12.sp,
                                                         ),
                                                         color = when {
-                                                            isSelected -> MaterialTheme.colorScheme.onPrimary
-                                                            hasEvents -> NeoViolet
-                                                            else -> MaterialTheme.colorScheme.onSurface
+                                                            isSelected || hasEvents -> Color.White
+                                                            isToday -> NeoPrimary
+                                                            else -> NeoPrimaryText
                                                         },
                                                     )
                                                     if (hasEvents) {
+                                                        Spacer(modifier = Modifier.height(1.dp))
                                                         Box(
                                                             modifier = Modifier
                                                                 .size(4.dp)
                                                                 .clip(CircleShape)
-                                                                .background(
-                                                                    if (isSelected) MaterialTheme.colorScheme.onPrimary else NeoViolet
-                                                                ),
+                                                                .background(Color.White),
                                                         )
                                                     }
                                                 }
@@ -468,10 +471,32 @@ fun CalendarScreen(
 
         // Selected Date Events Header & List
         item(key = "selected_events_header") {
-            NeoSectionHeader(
-                title = "Agenda: $selectedDay $monthNameYearStr",
-                trailingText = "${eventsOnSelectedDate.size} klien",
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Agenda: $selectedDay $monthNameYearStr",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "${eventsOnSelectedDate.size} klien terjadwal",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                NeoOutlineButton(
+                    text = "+ Jadwal",
+                    onClick = { onCreateOrderOnDate(selectedDateFormatted) },
+                    size = NeoButtonSize.SMALL,
+                    fillMaxWidth = false,
+                    testTag = "calendar_add_order_header_btn",
+                )
+            }
         }
 
         if (eventsOnSelectedDate.isEmpty()) {
@@ -482,7 +507,7 @@ fun CalendarScreen(
                             .fillMaxWidth()
                             .padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Event,
@@ -495,6 +520,15 @@ fun CalendarScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        NeoPrimaryButton(
+                            text = "Tambah Jadwal Tanggal Ini",
+                            leadingIcon = Icons.Rounded.Add,
+                            size = NeoButtonSize.MEDIUM,
+                            fillMaxWidth = false,
+                            testTag = "calendar_empty_add_order_btn",
+                            onClick = { onCreateOrderOnDate(selectedDateFormatted) },
                         )
                     }
                 }
@@ -543,8 +577,8 @@ fun CalendarScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (isCurrentDay) MaterialTheme.colorScheme.primary else neoSoftMutedColor(),
-                                border = if (isCurrentDay) null else neoControlBorder(),
+                                color = if (isCurrentDay) NeoPrimary else NeoSecondaryBackground,
+                                border = if (isCurrentDay) null else BorderStroke(1.dp, NeoBorder),
                                 modifier = Modifier.size(width = 40.dp, height = 38.dp),
                             ) {
                                 Column(
@@ -554,7 +588,7 @@ fun CalendarScreen(
                                     Text(
                                         text = dayLabel,
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isCurrentDay) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        color = if (isCurrentDay) Color.White else NeoHeadingText,
                                     )
                                 }
                             }
@@ -684,26 +718,25 @@ private fun CalendarAgendaOrderCard(
                     if (order.phone.isNotBlank()) {
                         Surface(
                             onClick = onWhatsappClick,
-                            shape = CircleShape,
-                            color = neoSoftButtonColor(),
-                            border = BorderStroke(1.dp, NeoEmerald),
-                            modifier = Modifier.defaultMinSize(minHeight = 28.dp),
+                            shape = RoundedCornerShape(9.dp),
+                            color = NeoEmerald,
+                            modifier = Modifier.defaultMinSize(minHeight = 32.dp),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Call,
                                     contentDescription = "Hubungi WhatsApp",
-                                    tint = NeoEmerald,
-                                    modifier = Modifier.size(12.dp),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp),
                                 )
                                 Text(
                                     text = order.phone,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = NeoEmerald,
+                                    color = Color.White,
                                 )
                             }
                         }
@@ -720,7 +753,7 @@ private fun CalendarAgendaOrderCard(
                     Text(
                         text = maskedAmount,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = NeoHeadingText,
                     )
                 }
             }
@@ -730,20 +763,5 @@ private fun CalendarAgendaOrderCard(
 
 @Composable
 private fun CalendarStatusPill(status: String) {
-    Surface(
-        color = when (status) {
-            "Lunas", "Selesai" -> NeoEmerald
-            "DP Terbayar" -> NeoViolet
-            "Dibatalkan" -> NeoRed
-            else -> NeoAmber
-        },
-        shape = CircleShape,
-    ) {
-        Text(
-            text = status,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        )
-    }
+    StatusPillChip(status = status)
 }
